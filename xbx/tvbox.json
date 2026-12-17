@@ -1,0 +1,24 @@
+{
+  "sites": [
+    {
+      "key": "kbjs",
+      "name": "KBJSVIP",
+      "type": 3,
+      "api": "./kbjs.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      },
+      "ext": {
+        "site": "https://k4.kbjsvip.win"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
