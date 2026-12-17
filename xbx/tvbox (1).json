@@ -1,0 +1,43 @@
+{
+  "sites": [
+    {
+      "key": "mjv001",
+      "name": "18AV",
+      "type": 3,
+      "api": "./mjv001.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.49
+      },
+      "ext": {
+        "site": "https://mjv001.com"
+      }
+    },
+    {
+      "key": "mjv001_mirror",
+      "name": "18AV 备用",
+      "type": 3,
+      "api": "./mjv001.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.49
+      },
+      "ext": {
+        "site": "https://mjv015.com"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
