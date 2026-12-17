@@ -35,7 +35,7 @@ function clean(value) {
 }
 function absoluteUrl(value) {
     const url = clean(value);
-    if (!url) return "";
+    if (!url || /^data:/i.test(url)) return "";
     if (/^https?:\/\//i.test(url)) return url;
     if (url.startsWith("//")) return "https:" + url;
     return SITE + (url.startsWith("/") ? url : "/" + url);
@@ -71,7 +71,8 @@ function parseItems(html) {
         const title = clean(row.title) || clean(row.titleText);
         if (!title) continue;
         let pic = clean(row.pic);
-        if (!pic || pic.indexOf("data:image") >= 0) pic = clean(row.picLazy);
+        if (!pic || /^data:/i.test(pic)) pic = clean(row.picLazy);
+        if (/^data:/i.test(pic)) pic = "";
         const date = clean(row.date);
         const rating = clean(row.rating);
         const remarks = [date, rating].filter(Boolean).join(" · ");
@@ -86,23 +87,53 @@ function parseItems(html) {
     return output;
 }
 function maxPageFromHtml(html) {
+    const start = html.indexOf('class="pagination');
+    const scope = start >= 0 ? html.slice(start, start + 6000) : html;
     let max = 1;
     const re = /\/page\/(\d+)(?:\.html|\/)/g;
     let match;
-    while ((match = re.exec(html)) !== null) {
+    while ((match = re.exec(scope)) !== null) {
         const value = parseInt(match[1], 10);
         if (Number.isFinite(value) && value > max) max = value;
     }
     return max;
 }
+function pageCountFor(html, list, pageNo) {
+    if (!list.length && pageNo <= 1) return 1;
+    return maxPageFromHtml(html);
+}
 function parsePlayerData(html) {
-    const match = /var\s+player_data\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/.exec(html);
-    if (!match) return null;
-    try {
-        return JSON.parse(match[1]);
-    } catch (error) {
-        return null;
+    const key = /var\s+player_data\s*=\s*/.exec(html);
+    if (!key) return null;
+    const start = html.indexOf("{", key.index + key[0].length);
+    if (start < 0) return null;
+    let depth = 0;
+    let inString = false;
+    let quote = "";
+    for (let i = start; i < html.length; i++) {
+        const ch = html[i];
+        if (inString) {
+            if (ch === "\\") i++;
+            else if (ch === quote) inString = false;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            inString = true;
+            quote = ch;
+        } else if (ch === "{") {
+            depth++;
+        } else if (ch === "}") {
+            depth--;
+            if (depth === 0) {
+                try {
+                    return JSON.parse(html.slice(start, i + 1));
+                } catch (error) {
+                    return null;
+                }
+            }
+        }
     }
+    return null;
 }
 function parseDetail(html, id) {
     const data = parsePlayerData(html);
@@ -206,37 +237,30 @@ export default class Eju extends Spider {
         return filter ? { class: classes, filters: {} } : { class: classes };
     }
     async homeVideoContent() {
-        try {
-            const html = await this.requestHtml(HOME);
-            return { list: parseItems(html).slice(0, 20) };
-        } catch (error) {
-            return { list: [] };
-        }
+        const html = await this.requestHtml(HOME);
+        return { list: parseItems(html).slice(0, 20) };
     }
     async categoryContent(tid, pg, filter, extend) {
         const typeId = String(tid == null ? "" : tid);
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
         if (typeId === "rec") {
-            try {
-                const html = await this.requestHtml(HOME);
-                return {
-                    list: parseItems(html).slice(0, PAGE_SIZE),
-                    page: 1,
-                    pagecount: 1,
-                    limit: PAGE_SIZE,
-                };
-            } catch (error) {
-                return { list: [], page: 1, pagecount: 1, limit: PAGE_SIZE };
-            }
+            const html = await this.requestHtml(HOME);
+            return {
+                list: parseItems(html).slice(0, PAGE_SIZE),
+                page: 1,
+                pagecount: 1,
+                limit: PAGE_SIZE,
+            };
         }
         const url = pageNo === 1
             ? SITE + BASE + "/vod/type/id/" + typeId + ".html"
             : SITE + BASE + "/vod/type/id/" + typeId + "/page/" + pageNo + ".html";
         const html = await this.requestHtml(url);
+        const list = parseItems(html);
         return {
-            list: parseItems(html),
+            list,
             page: pageNo,
-            pagecount: maxPageFromHtml(html),
+            pagecount: pageCountFor(html, list, pageNo),
             limit: PAGE_SIZE,
         };
     }
@@ -248,16 +272,18 @@ export default class Eju extends Spider {
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
         const url = SITE + BASE + "/vod/search/page/" + pageNo + "/wd/" + encodeURIComponent(keyword) + ".html";
         const html = await this.requestHtml(url);
+        const list = parseItems(html);
         return {
-            list: parseItems(html),
+            list,
             page: pageNo,
-            pagecount: maxPageFromHtml(html),
+            pagecount: pageCountFor(html, list, pageNo),
             limit: PAGE_SIZE,
         };
     }
     async detailContent(ids) {
         const list = [];
         const values = Array.isArray(ids) ? ids : [ids];
+        let lastError = null;
         for (const value of values) {
             const raw = String(value == null ? "" : value).trim();
             let id = videoIdFromHref(raw);
@@ -271,17 +297,27 @@ export default class Eju extends Spider {
                 const item = parseDetail(html, id);
                 if (item) list.push(item);
             } catch (error) {
-                // 单个详情失败不应阻断同批其他条目。
+                // 单个详情失败不应阻断同批其他条目，但需保留原因。
+                lastError = error;
             }
         }
-        if (!list.length) return { list: [], msg: "详情获取失败" };
+        if (!list.length) {
+            const reason = lastError && (lastError.message || lastError);
+            return { list: [], msg: reason ? "详情获取失败：" + reason : "详情获取失败" };
+        }
         return { list };
     }
     playerContent(flag, id, vipFlags) {
         const url = clean(id);
-        if (/^https?:\/\//i.test(url)) {
-            return { parse: 0, jx: 0, url };
-        }
-        return { parse: 0, jx: 0, msg: "无效播放地址" };
+        if (!/^https?:\/\//i.test(url)) return { parse: 0, jx: 0, msg: "无效播放地址" };
+        return {
+            parse: 0,
+            jx: 0,
+            url,
+            header: {
+                "User-Agent": (this.headers || HEADERS)["User-Agent"],
+                Referer: SITE + "/",
+            },
+        };
     }
 }
