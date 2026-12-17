@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "key": "cd5",
+      "name": "CD5影视",
+      "type": 3,
+      "api": "./cd5.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 1.5
+      },
+      "ext": {
+        "site": "https://cd5zbd.life",
+        "cookie": ""
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
