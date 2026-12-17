@@ -1,0 +1,22 @@
+{
+  "sites": [
+    {
+      "key": "yingsk",
+      "name": "影时空",
+      "type": 3,
+      "api": "./yingsk.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 0.75
+      },
+      "ext": {}
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
