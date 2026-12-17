@@ -1,0 +1,24 @@
+{
+  "sites": [
+    {
+      "key": "freeones",
+      "name": "FreeOnes Movies",
+      "type": 3,
+      "api": "./freeones.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 0.7
+      },
+      "ext": {
+        "site": "https://www.freeones.com"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
