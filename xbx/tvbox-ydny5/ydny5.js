@@ -10,6 +10,8 @@ const HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "zh-CN,zh;q=0.9",
+    // 站点 JS 挑战页要求的通行 cookie（否则返回 429 挑战页），_v 参数并非必需
+    "Cookie": "_vpass=1",
 };
 const CATEGORIES = [
     { id: "20", name: "主播网红" },
@@ -29,7 +31,7 @@ function clean(value) {
 }
 function absoluteUrl(value) {
     const url = clean(value);
-    if (!url) return "";
+    if (!url || /^data:/i.test(url)) return "";
     if (/^https?:\/\//i.test(url)) return url;
     if (url.startsWith("//")) return "https:" + url;
     return SITE + (url.startsWith("/") ? url : "/" + url);
@@ -72,7 +74,8 @@ function parseItems(html) {
         if (!title) continue;
         seen.add(id);
         let pic = clean(row.pic);
-        if (!pic || pic.indexOf("loading") >= 0) pic = clean(row.picLazy);
+        if (!pic || /^data:/i.test(pic) || pic.indexOf("loading") >= 0) pic = clean(row.picLazy);
+        if (/^data:/i.test(pic)) pic = "";
         output.push({
             vod_id: id,
             vod_name: title,
@@ -98,6 +101,20 @@ function maxPageFromHtml(html) {
         if (Number.isFinite(value) && value > 0) return value;
     }
     return 1;
+}
+function pageCountFor(html, list, pageNo) {
+    if (!list.length && pageNo <= 1) return 1;
+    return maxPageFromHtml(html);
+}
+function parseChallengeCookies(html) {
+    const cookies = [];
+    const re = /document\.cookie\s*=\s*["']([^;"']+)/g;
+    let match;
+    while ((match = re.exec(html)) !== null) {
+        const pair = clean(match[1]);
+        if (pair && pair.indexOf("=") > 0 && cookies.indexOf(pair) < 0) cookies.push(pair);
+    }
+    return cookies;
 }
 function parseDetail(html, id) {
     const result = htmlQuery(html, {
@@ -191,25 +208,65 @@ export default class Ydny5 extends Spider {
     }
     async requestHtml(url) {
         let lastCode = 0;
-        for (let attempt = 0; attempt < 2; attempt++) {
+        let challengeTried = false;
+        let transientTried = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
             const response = await this.net.req(url, {
                 headers: this.headers,
                 timeout: REQUEST_TIMEOUT,
                 callTimeout: REQUEST_TIMEOUT + 10000,
             });
             if (response.error) throw new Error(String(response.error));
-            const code = response.code;
+            const code = response.code == null ? 0 : response.code;
+            const content = String(response.content == null ? "" : response.content);
             lastCode = code;
-            if ((code === 429 || code === 500 || code === 502 || code === 503) && attempt === 0) {
+            if (code >= 200 && code < 300) {
+                if (!content) throw new Error("空响应");
+                return content;
+            }
+            // 站点 JS 挑战页：HTTP 429 + document.cookie 脚本；补上 cookie 立即重试
+            if (code === 429 && !challengeTried) {
+                const cookies = parseChallengeCookies(content);
+                if (cookies.length) {
+                    this.addCookies(cookies);
+                    challengeTried = true;
+                    continue;
+                }
+            }
+            // 其余 429/5xx：有界重试一次
+            if ((code === 429 || code === 500 || code === 502 || code === 503) && !transientTried) {
+                transientTried = true;
                 if (this.net.sleep) await this.net.sleep(1500);
                 continue;
             }
-            if (code < 200 || code >= 300) throw new Error("HTTP " + code);
-            const content = String(response.content == null ? "" : response.content);
-            if (!content) throw new Error("空响应");
-            return content;
+            throw new Error("HTTP " + code);
         }
         throw new Error("HTTP " + lastCode);
+    }
+    addCookies(pairs) {
+        if (!this.headers) this.headers = Object.assign({}, HEADERS);
+        const items = [];
+        const index = {};
+        const current = String(this.headers.Cookie || "").split(";");
+        for (const part of current) {
+            const pair = clean(part);
+            if (!pair || pair.indexOf("=") < 0) continue;
+            const name = pair.split("=")[0].trim();
+            if (index[name] == null) {
+                index[name] = items.length;
+                items.push(pair);
+            }
+        }
+        for (const pair of pairs) {
+            const name = pair.split("=")[0].trim();
+            if (index[name] == null) {
+                index[name] = items.length;
+                items.push(pair);
+            } else {
+                items[index[name]] = pair; // 同名则以挑战页给的值覆盖
+            }
+        }
+        this.headers.Cookie = items.join("; ");
     }
     async homeContent(filter) {
         const classes = [
@@ -223,32 +280,24 @@ export default class Ydny5 extends Spider {
         return filter ? { class: classes, filters: {} } : { class: classes };
     }
     async homeVideoContent() {
-        try {
-            const html = await this.requestHtml(SITE + HOME_PATH);
-            const items = parseItems(html);
-            items.sort((left, right) => compareNumericIdDesc(left.vod_id, right.vod_id));
-            return { list: items.slice(0, 20) };
-        } catch (error) {
-            return { list: [] };
-        }
+        const html = await this.requestHtml(SITE + HOME_PATH);
+        const items = parseItems(html);
+        items.sort((left, right) => compareNumericIdDesc(left.vod_id, right.vod_id));
+        return { list: items.slice(0, 20) };
     }
     async categoryContent(tid, pg, filter, extend) {
         const typeId = String(tid == null ? "" : tid);
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
         if (typeId === "rec") {
-            try {
-                const html = await this.requestHtml(SITE + HOME_PATH);
-                const items = parseItems(html);
-                items.sort((left, right) => compareNumericIdDesc(left.vod_id, right.vod_id));
-                return {
-                    list: items.slice(0, PAGE_SIZE),
-                    page: 1,
-                    pagecount: 1,
-                    limit: PAGE_SIZE,
-                };
-            } catch (error) {
-                return { list: [], page: 1, pagecount: 1, limit: PAGE_SIZE };
-            }
+            const html = await this.requestHtml(SITE + HOME_PATH);
+            const items = parseItems(html);
+            items.sort((left, right) => compareNumericIdDesc(left.vod_id, right.vod_id));
+            return {
+                list: items.slice(0, PAGE_SIZE),
+                page: 1,
+                pagecount: 1,
+                limit: PAGE_SIZE,
+            };
         }
         let url;
         if (typeId === "hot" || typeId === "new") {
@@ -257,10 +306,11 @@ export default class Ydny5 extends Spider {
             url = SITE + "/vodtype/" + typeId + "-" + pageNo + ".html";
         }
         const html = await this.requestHtml(url);
+        const list = parseItems(html);
         return {
-            list: parseItems(html),
+            list,
             page: pageNo,
-            pagecount: maxPageFromHtml(html),
+            pagecount: pageCountFor(html, list, pageNo),
             limit: PAGE_SIZE,
         };
     }
@@ -272,16 +322,18 @@ export default class Ydny5 extends Spider {
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
         const url = SITE + "/s/" + encodeURIComponent(keyword) + "/page/" + pageNo + ".html";
         const html = await this.requestHtml(url);
+        const list = parseItems(html);
         return {
-            list: parseItems(html),
+            list,
             page: pageNo,
-            pagecount: maxPageFromHtml(html),
+            pagecount: pageCountFor(html, list, pageNo),
             limit: PAGE_SIZE,
         };
     }
     async detailContent(ids) {
         const list = [];
         const values = Array.isArray(ids) ? ids : [ids];
+        let lastError = null;
         for (const value of values) {
             const raw = String(value == null ? "" : value).trim();
             let id = videoIdFromHref(raw);
@@ -295,17 +347,27 @@ export default class Ydny5 extends Spider {
                 const item = parseDetail(html, id);
                 if (item) list.push(item);
             } catch (error) {
-                // 单个详情失败不应阻断同批其他条目。
+                // 单个详情失败不应阻断同批其他条目，但需保留原因。
+                lastError = error;
             }
         }
-        if (!list.length) return { list: [], msg: "详情获取失败" };
+        if (!list.length) {
+            const reason = lastError && (lastError.message || lastError);
+            return { list: [], msg: reason ? "详情获取失败：" + reason : "详情获取失败" };
+        }
         return { list };
     }
     playerContent(flag, id, vipFlags) {
         const url = clean(id);
-        if (/^https?:\/\//i.test(url)) {
-            return { parse: 0, jx: 0, url };
-        }
-        return { parse: 0, jx: 0, msg: "无效播放地址" };
+        if (!/^https?:\/\//i.test(url)) return { parse: 0, jx: 0, msg: "无效播放地址" };
+        return {
+            parse: 0,
+            jx: 0,
+            url,
+            header: {
+                "User-Agent": (this.headers || HEADERS)["User-Agent"],
+                Referer: SITE + "/",
+            },
+        };
     }
 }
