@@ -1,0 +1,21 @@
+{
+  "spider": "https://raw.githubusercontent.com/FongMi/CatVodSpider/main/jar/custom_spider.jar",
+  "sites": [
+    {
+      "key": "pornavhd",
+      "name": "PornavHD",
+      "type": 3,
+      "api": "./pornavhd_spider.py",
+      "lang": "en",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "style": {"type": "rect", "ratio": 1.78},
+      "ext": {
+        "site_url": "http://pornavhd.com",
+        "charset": ""
+      }
+    }
+  ]
+}
