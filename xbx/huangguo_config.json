@@ -1,0 +1,24 @@
+{
+  "spider": "https://raw.githubusercontent.com/FongMi/CatVodSpider/main/jar/custom_spider.jar",
+  "sites": [
+    {
+      "key": "huangguo",
+      "name": "黄果短剧",
+      "type": 3,
+      "api": "./huangguo_spider.py",
+      "lang": "zh-CN",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 0.75
+      },
+      "ext": {
+        "site_url": "https://121722.hgdjh64.lol/",
+        "charset": "utf-8"
+      }
+    }
+  ]
+}

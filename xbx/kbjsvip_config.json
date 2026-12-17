@@ -1,0 +1,24 @@
+{
+  "spider": "https://raw.githubusercontent.com/FongMi/CatVodSpider/main/jar/custom_spider.jar",
+  "sites": [
+    {
+      "key": "kbjsvip",
+      "name": "KBJSVIP",
+      "type": 3,
+      "api": "./kbjsvip_spider.py",
+      "lang": "zh-CN",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 0.75
+      },
+      "ext": {
+        "site_url": "https://k4.kbjsvip.win/",
+        "charset": "utf-8"
+      }
+    }
+  ]
+}
