@@ -1,0 +1,21 @@
+{
+  "spider": "https://raw.githubusercontent.com/FongMi/CatVodSpider/main/jar/custom_spider.jar",
+  "sites": [
+    {
+      "key": "xxcosplay",
+      "name": "XXCosplay",
+      "type": 3,
+      "api": "./xxcosplay_spider.py",
+      "lang": "zh-CN",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "style": {"type": "rect", "ratio": 0.75},
+      "ext": {
+        "site_url": "https://xxcosplay.com/zh-CN",
+        "charset": ""
+      }
+    }
+  ]
+}
