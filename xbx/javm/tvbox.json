@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "key": "javmost",
+      "name": "JavMost",
+      "type": 3,
+      "api": "./javmost.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.5
+      },
+      "ext": {
+        "site": "https://www.javmost.ws"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
