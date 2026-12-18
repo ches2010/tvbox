@@ -582,4 +582,80 @@ export default class Mjv001 extends Spider {
         };
     }
 
-    async resolveSources(detailHt
+    async resolveSources(detailHtml, detailUrl) {
+        const blocks = parseMvarr(detailHtml);
+        for (const block of blocks) {
+            try {
+                const token = decryptToken(detailHtml, block.token);
+                if (!token) continue;
+                const playerUrl = absoluteUrl(block.prefix, this.site) + token;
+                const playerHtml = await this.fetchHtml(playerUrl, detailUrl);
+                if (!playerHtml) continue;
+                const sources = parseVideoSources(playerHtml);
+                if (sources.length) return sources;
+            } catch (error) {
+                // 某个清晰度线路失败时继续尝试下一个。
+            }
+        }
+
+        // 兜底：少数页面可能直接暴露 m3u8 或 video 标签。
+        const fallback = parseVideoSources(detailHtml);
+        if (fallback.length) return fallback;
+        const videoMatch = /<video[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(detailHtml);
+        if (videoMatch) return [{ url: absoluteUrl(videoMatch[1], this.site), size: 0 }];
+        return [];
+    }
+
+    async detailContent(ids) {
+        const list = [];
+        const values = Array.isArray(ids) ? ids : [ids];
+        let lastError = null;
+        for (const value of values) {
+            let path = toPath(value);
+            if (!path) {
+                const raw = clean(value);
+                if (raw.startsWith("/")) path = raw;
+                else if (/^https?:\/\//i.test(raw)) path = toPath(raw);
+            }
+            if (!path) continue;
+
+            const detailUrl = this.site + path;
+            try {
+                const html = await this.fetchHtml(detailUrl);
+                if (!html) continue;
+                const detail = parseDetail(html, path, this.site);
+                if (!detail) continue;
+
+                const sources = await this.resolveSources(html, detailUrl);
+                if (!sources.length) continue;
+
+                detail.vod_play_from = "18AV";
+                detail.vod_play_url = buildPlayUrl(sources);
+                list.push(detail);
+            } catch (error) {
+                // 单个详情失败不阻断其他条目，但需保留原因。
+                lastError = error;
+            }
+        }
+        if (!list.length) {
+            const reason = lastError && (lastError.message || lastError);
+            return { list: [], msg: reason ? "详情或播放地址获取失败：" + reason : "详情或播放地址获取失败（解析为空）" };
+        }
+        return { list: list };
+    }
+
+    playerContent(flag, id) {
+        const url = clean(id);
+        if (!/^https?:\/\//i.test(url)) return { parse: 0, jx: 0, msg: "无效播放地址" };
+        return {
+            parse: 0,
+            jx: 0,
+            url: url,
+            header: {
+                "User-Agent": this.ua || UA,
+                "Referer": this.site + "/",
+                "Origin": this.site,
+            },
+        };
+    }
+}
