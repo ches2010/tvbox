@@ -1,0 +1,27 @@
+{
+  "sites": [
+    {
+      "key": "91porncom",
+      "name": "91Porn",
+      "type": 3,
+      "api": "./91porn-com.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.5
+      },
+      "ext": {
+        "site": "https://91porn.com",
+        "fallback": "https://www.91porn.com",
+        "cookie": "language=cn_CN"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
