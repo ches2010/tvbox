@@ -6,6 +6,7 @@
 import { Spider, htmlQuery } from "catvod";
 
 const DEFAULT_SITE = "https://mjv001.com";
+const MIRROR_SITES = ["https://mjv001.com", "https://mjv015.com"];
 const AGE_COOKIE = "YES_Eighteen=IamOverEighteenYearsOld";
 const PAGE_SIZE = 24;
 const REQUEST_TIMEOUT = 30000;
@@ -482,6 +483,11 @@ export default class Mjv001 extends Spider {
         let site = clean(this.options.site) || DEFAULT_SITE;
         site = site.replace(/\/+$/, "");
         this.site = /^https?:\/\//i.test(site) ? site : "https://" + site;
+        const mirrors = [this.site];
+        for (const item of MIRROR_SITES) {
+            if (mirrors.indexOf(item) < 0) mirrors.push(item);
+        }
+        this.mirrors = mirrors;
         this.ua = clean(this.options.ua) || UA;
     }
 
@@ -495,7 +501,7 @@ export default class Mjv001 extends Spider {
         };
     }
 
-    async fetchHtml(url, referer) {
+    async fetchOnce(url, referer) {
         const response = await this.net.req(url, {
             headers: this.requestHeaders(referer),
             timeout: REQUEST_TIMEOUT,
@@ -505,8 +511,34 @@ export default class Mjv001 extends Spider {
 
         const code = response.code;
         if (code === 404) return "";
-        if (code < 200 || code >= 300) throw new Error("HTTP " + code);
-        return String(response.content == null ? "" : response.content);
+        const body = String(response.content == null ? "" : response.content);
+        if (code >= 200 && code < 300) return body;
+        if ((code === 403 || code === 503) && /just a moment|cf-chl|challenge-platform|Attention Required/i.test(body)) {
+            throw new Error("被 Cloudflare 拦截 (HTTP " + code + ")");
+        }
+        throw new Error("HTTP " + code);
+    }
+
+    async fetchHtml(url, referer) {
+        const bases = [this.site];
+        for (const item of this.mirrors) {
+            if (bases.indexOf(item) < 0) bases.push(item);
+        }
+        let lastError = null;
+        for (const base of bases) {
+            const target = url.indexOf(this.site) === 0 ? base + url.slice(this.site.length) : url;
+            try {
+                const html = await this.fetchOnce(target, referer);
+                if (base !== this.site && target !== url) {
+                    // 换到可用镜像后记住，后续链接都用新域名。
+                    this.site = base;
+                }
+                return html;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        throw lastError || new Error("请求失败");
     }
 
     async homeContent(filter) {
@@ -517,29 +549,22 @@ export default class Mjv001 extends Spider {
     }
 
     async homeVideoContent() {
-        try {
-            const html = await this.fetchHtml(this.site + "/zh/");
-            return { list: parseList(html, this.site).slice(0, 48) };
-        } catch (error) {
-            return { list: [] };
-        }
+        const html = await this.fetchHtml(this.site + "/zh/");
+        return { list: parseList(html, this.site).slice(0, 48) };
     }
 
     async categoryContent(tid, pg) {
         const typeId = String(tid == null ? "" : tid);
         const page = Math.max(1, parseInt(pg, 10) || 1);
         const url = this.site + "/zh/" + encodeURIComponent(typeId) + "_list/all/" + page + ".html";
-        try {
-            const html = await this.fetchHtml(url);
-            return {
-                list: parseList(html, this.site),
-                page: page,
-                pagecount: parsePageCount(html),
-                limit: PAGE_SIZE,
-            };
-        } catch (error) {
-            return { list: [], page: page, pagecount: 1, limit: PAGE_SIZE };
-        }
+        const html = await this.fetchHtml(url);
+        const list = parseList(html, this.site);
+        return {
+            list: list,
+            page: page,
+            pagecount: list.length || page > 1 ? parsePageCount(html) : 1,
+            limit: PAGE_SIZE,
+        };
     }
 
     async searchContent(key, quick, pg) {
@@ -547,88 +572,14 @@ export default class Mjv001 extends Spider {
         if (!keyword) return { list: [], page: 1, pagecount: 1, limit: PAGE_SIZE };
         const page = Math.max(1, parseInt(pg, 10) || 1);
         const url = this.site + "/zh/fc_search/all/" + encodeURIComponent(keyword) + "/" + page + ".html";
-        try {
-            const html = await this.fetchHtml(url);
-            return {
-                list: parseList(html, this.site),
-                page: page,
-                pagecount: parsePageCount(html),
-                limit: PAGE_SIZE,
-            };
-        } catch (error) {
-            return { list: [], page: page, pagecount: 1, limit: PAGE_SIZE };
-        }
-    }
-
-    async resolveSources(detailHtml, detailUrl) {
-        const blocks = parseMvarr(detailHtml);
-        for (const block of blocks) {
-            try {
-                const token = decryptToken(detailHtml, block.token);
-                if (!token) continue;
-                const playerUrl = absoluteUrl(block.prefix, this.site) + token;
-                const playerHtml = await this.fetchHtml(playerUrl, detailUrl);
-                if (!playerHtml) continue;
-                const sources = parseVideoSources(playerHtml);
-                if (sources.length) return sources;
-            } catch (error) {
-                // 某个清晰度线路失败时继续尝试下一个。
-            }
-        }
-
-        // 兜底：少数页面可能直接暴露 m3u8 或 video 标签。
-        const fallback = parseVideoSources(detailHtml);
-        if (fallback.length) return fallback;
-        const videoMatch = /<video[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(detailHtml);
-        if (videoMatch) return [{ url: absoluteUrl(videoMatch[1], this.site), size: 0 }];
-        return [];
-    }
-
-    async detailContent(ids) {
-        const list = [];
-        const values = Array.isArray(ids) ? ids : [ids];
-        for (const value of values) {
-            let path = toPath(value);
-            if (!path) {
-                const raw = clean(value);
-                if (raw.startsWith("/")) path = raw;
-                else if (/^https?:\/\//i.test(raw)) path = toPath(raw);
-            }
-            if (!path) continue;
-
-            const detailUrl = this.site + path;
-            try {
-                const html = await this.fetchHtml(detailUrl);
-                if (!html) continue;
-                const detail = parseDetail(html, path, this.site);
-                if (!detail) continue;
-
-                const sources = await this.resolveSources(html, detailUrl);
-                if (!sources.length) continue;
-
-                detail.vod_play_from = "18AV";
-                detail.vod_play_url = buildPlayUrl(sources);
-                list.push(detail);
-            } catch (error) {
-                // 单个详情失败不阻断其他条目。
-            }
-        }
-        if (!list.length) return { list: [], msg: "详情或播放地址获取失败" };
-        return { list: list };
-    }
-
-    playerContent(flag, id) {
-        const url = clean(id);
-        if (!/^https?:\/\//i.test(url)) return { parse: 0, jx: 0, msg: "无效播放地址" };
+        const html = await this.fetchHtml(url);
+        const list = parseList(html, this.site);
         return {
-            parse: 0,
-            jx: 0,
-            url: url,
-            header: {
-                "User-Agent": this.ua,
-                "Referer": this.site + "/",
-                "Origin": this.site,
-            },
+            list: list,
+            page: page,
+            pagecount: list.length || page > 1 ? parsePageCount(html) : 1,
+            limit: PAGE_SIZE,
         };
     }
-}
+
+    async resolveSources(detailHt
