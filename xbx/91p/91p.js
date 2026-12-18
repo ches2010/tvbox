@@ -2,7 +2,8 @@
 // 目标站点：https://91porn.fans/（九色视频 / 91PORNY，服务端渲染 HTML）
 // 仅实现公开页面解析；站内内容与版权归原站点所有。
 import { Spider, htmlQuery, page } from "catvod";
-const SITE = "https://91porn.fans";
+const SITE = "https://www.91pn181.sbs";
+const PUBLISH_JS = "https://res.kingslord.com/dizhi/publish.js";
 const PAGE_SIZE = 24;
 const REQUEST_TIMEOUT = 20000;
 const HEADERS = {
@@ -217,6 +218,55 @@ export default class Jiuse91 extends Spider {
         if (!page.content) throw new Error("空响应");
         return page.content;
     }
+    async fetchPublishHosts() {
+        const hosts = [];
+        try {
+            const response = await this.net.req(PUBLISH_JS, {
+                method: "GET",
+                headers: this.headers,
+                timeout: REQUEST_TIMEOUT,
+                callTimeout: REQUEST_TIMEOUT + 10000,
+            });
+            const body = response && !response.error && response.code >= 200 && response.code < 300
+                ? String(response.content == null ? "" : response.content) : "";
+            const re = /91pn\d+\.sbs/g;
+            let match;
+            while ((match = re.exec(body)) !== null) {
+                const host = "https://www." + match[0];
+                if (hosts.indexOf(host) < 0) hosts.push(host);
+            }
+        } catch (error) {
+            // 发布页不可达时只用内置域名
+        }
+        return hosts.slice(0, 12);
+    }
+    async pickSite(bases) {
+        for (const base of bases) {
+            try {
+                const page = await this.requestPage(base + "/");
+                if (page.code >= 200 && page.code < 300 && page.content && page.content.indexOf("colVideoList") >= 0) return base;
+            } catch (error) {
+                // 试下一个候选域名
+            }
+        }
+        return "";
+    }
+    async resolveSite() {
+        if (this.activeSite) return this.activeSite;
+        const bases = [];
+        if (this.site) bases.push(this.site);
+        if (SITE && bases.indexOf(SITE) < 0) bases.push(SITE);
+        let found = await this.pickSite(bases);
+        if (!found) {
+            // 内置域名都不通时才去地址发布页取最新地址
+            found = await this.pickSite(await this.fetchPublishHosts());
+        }
+        if (!found) throw new Error("没有可用的站点域名，请在 ext.site 填写可用地址");
+        this.activeSite = found;
+        this.site = found;
+        this.headers["Referer"] = found + "/";
+        return found;
+    }
     categoryPath(typeId, pageNo) {
         if (typeId === "video") return pageNo > 1 ? "/video/category/hd/" + pageNo : "/video";
         if (typeId === "videos_latest") return "/videos/latest-updates/" + pageNo;
@@ -233,16 +283,18 @@ export default class Jiuse91 extends Spider {
         return filter ? { class: classes, filters: {} } : { class: classes };
     }
     async homeVideoContent() {
-        const html = await this.requestHtml(this.site + "/");
-        return { list: parseListing(this.site, html).list };
+        const site = await this.resolveSite();
+        const html = await this.requestHtml(site + "/");
+        return { list: parseListing(site, html).list };
     }
     async categoryContent(tid, pg, filter, extend) {
         const typeId = String(tid == null ? "" : tid);
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
         const path = this.categoryPath(typeId, pageNo);
         if (!path) return page([], pageNo, PAGE_SIZE);
-        const html = await this.requestHtml(this.site + path);
-        const parsed = parseListing(this.site, html);
+        const site = await this.resolveSite();
+        const html = await this.requestHtml(site + path);
+        const parsed = parseListing(site, html);
         return { list: parsed.list, page: pageNo, pagecount: parsed.pagecount, limit: PAGE_SIZE };
     }
     async searchContent(key, quick, pg = "1") {
@@ -251,26 +303,28 @@ export default class Jiuse91 extends Spider {
         if (!keyword) return page([], pageNo, PAGE_SIZE);
         let path = "/search?keywords=" + encodeURIComponent(keyword);
         if (pageNo > 1) path += "&mode=author&page=" + pageNo;
-        const response = await this.requestPage(this.site + path);
+        const site = await this.resolveSite();
+        const response = await this.requestPage(site + path);
         if (response.code === 403) throw new Error("HTTP 403：站点要求 Cloudflare 验证，请在 ext.cookie 填写 cf_clearance 并设置匹配的 ext.ua");
         if (response.code === 404 && /没有找到|not\s*found/i.test(response.content)) {
             return { list: [], page: pageNo, pagecount: 1, limit: PAGE_SIZE };
         }
         if (response.code < 200 || response.code >= 300) throw new Error("HTTP " + response.code);
         if (!response.content) throw new Error("空响应");
-        const parsed = parseListing(this.site, response.content);
+        const parsed = parseListing(site, response.content);
         return { list: parsed.list, page: pageNo, pagecount: parsed.pagecount, limit: PAGE_SIZE };
     }
     async detailContent(ids) {
         const list = [];
         const values = Array.isArray(ids) ? ids : [ids];
         let firstError = null;
+        const site = await this.resolveSite();
         for (const value of values) {
             const id = toPathId(value);
             if (!id || !DETAIL_PATH.test(id)) continue;
             try {
-                const html = await this.requestHtml(this.site + id);
-                const item = parseDetail(this.site, html, id);
+                const html = await this.requestHtml(site + id);
+                const item = parseDetail(site, html, id);
                 if (item) list.push(item);
                 else if (!firstError) firstError = new Error("详情解析失败: " + id);
             } catch (error) {
@@ -286,7 +340,8 @@ export default class Jiuse91 extends Spider {
     async playerContent(flag, id, vipFlags) {
         const target = toPathId(id);
         if (!target || !DETAIL_PATH.test(target)) return { parse: 0, jx: 0, msg: "无效播放地址" };
-        const html = await this.requestHtml(this.site + target);
+        const site = await this.resolveSite();
+        const html = await this.requestHtml(site + target);
         const result = htmlQuery(html, {
             queries: {
                 video: { selector: "video#video-play", maxRows: 1, fields: { src: { attribute: "data-src" } } },
@@ -295,7 +350,7 @@ export default class Jiuse91 extends Spider {
         });
         const videoRow = Array.isArray(result.video) && result.video.length ? result.video[0] : null;
         const sourceRow = Array.isArray(result.source) && result.source.length ? result.source[0] : null;
-        const url = normalizeUrl(this.site, (videoRow && videoRow.src) || (sourceRow && sourceRow.src));
+        const url = normalizeUrl(site, (videoRow && videoRow.src) || (sourceRow && sourceRow.src));
         if (!url) return { parse: 0, jx: 0, msg: "未找到播放地址" };
         return {
             parse: 0,
@@ -303,7 +358,7 @@ export default class Jiuse91 extends Spider {
             url: url,
             header: {
                 "User-Agent": this.headers["User-Agent"],
-                "Referer": this.site + "/",
+                "Referer": site + "/",
             },
         };
     }
