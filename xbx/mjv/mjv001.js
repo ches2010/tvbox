@@ -93,12 +93,46 @@ function parseJsonLd(html) {
     }
 }
 
+function safeQuery(html, plan) {
+    try {
+        return htmlQuery(html, plan);
+    } catch (error) {
+        // htmlQuery 对 maxRows／输出长度是硬上限，超限会抛异常；退回正则解析。
+        return null;
+    }
+}
+
+function parseListFallback(html, site) {
+    const output = [];
+    const seen = new Set();
+    const blocks = html.split(/<div[^>]+class=["'][^"']*\bpost\b[^"']*["']/).slice(1);
+    for (const block of blocks) {
+        const href = /href=["']([^"']*_content\/[^"']+)["']/.exec(block);
+        if (!href) continue;
+        const path = toPath(href[1]);
+        if (!isContentPath(path) || seen.has(path)) continue;
+        const titleMatch = /<h3[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/.exec(block);
+        const name = clean(decodeEntities(titleMatch ? titleMatch[1].replace(/<[^>]+>/g, " ") : ""));
+        if (!name) continue;
+        const picMatch = /<img[^>]+(?:data-src|src)=["']([^"']+)["']/.exec(block);
+        const dateMatch = /class=["'][^"']*meta[^"']*["'][^>]*>([\s\S]*?)<\/div>/.exec(block);
+        seen.add(path);
+        output.push({
+            vod_id: path,
+            vod_name: name,
+            vod_pic: absoluteUrl(picMatch ? picMatch[1] : "", site),
+            vod_remarks: clean(decodeEntities(dateMatch ? dateMatch[1] : "")),
+        });
+    }
+    return output;
+}
+
 function parseList(html, site) {
-    const result = htmlQuery(html, {
+    const result = safeQuery(html, {
         queries: {
             posts: {
                 selector: "div.post",
-                maxRows: 300,
+                maxRows: 512,
                 fields: {
                     href: { selector: 'a[href*="_content/"]', attribute: "href" },
                     title: { selector: "h3 a" },
@@ -109,6 +143,7 @@ function parseList(html, site) {
             },
         },
     });
+    if (!result) return parseListFallback(html, site);
 
     const rows = Array.isArray(result.posts) ? result.posts : [];
     const output = [];
@@ -128,40 +163,60 @@ function parseList(html, site) {
             vod_remarks: clean(decodeEntities(row.date)),
         });
     }
+    if (!output.length) return parseListFallback(html, site);
     return output;
 }
 
 function parseDetail(html, id, site) {
-    const result = htmlQuery(html, {
+    const query = safeQuery(html, {
         queries: {
             title: {
                 selector: "h1",
-                maxRows: 1,
+                maxRows: 8,
                 fields: { text: {} },
             },
             meta: {
                 selector: ".posts-inner-details-text",
-                maxRows: 1,
+                maxRows: 32,
                 fields: { text: {} },
             },
             actor: {
                 selector: ".actor-right-details-images",
-                maxRows: 1,
+                maxRows: 8,
                 fields: { text: {} },
             },
         },
     });
+    const pick = function (list) {
+        return Array.isArray(list) && list.length ? list[0] : null;
+    };
+    const titleRow = query ? pick(query.title) : null;
+    const metaRow = query ? pick(query.meta) : null;
+    const actorRow = query ? pick(query.actor) : null;
 
-    const titleRow = Array.isArray(result.title) && result.title.length ? result.title[0] : null;
     let title = clean(decodeEntities(titleRow && titleRow.text));
+    let metaText = clean(decodeEntities(metaRow && metaRow.text));
+    let actorText = clean(decodeEntities(actorRow && actorRow.text));
+
+    // htmlQuery 不可用或未命中时用正则兜底（页面有多个 h1／重复 class）。
+    if (!title) {
+        const match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+        if (match) title = clean(decodeEntities(match[1].replace(/<[^>]+>/g, " ")));
+    }
+    if (!metaText) {
+        const match = /class=["'][^"']*posts-inner-details-text[^"']*["'][^>]*>([\s\S]*?)<\/div>/i.exec(html);
+        if (match) metaText = clean(decodeEntities(match[1].replace(/<[^>]+>/g, " ")));
+    }
+    if (!actorText) {
+        const match = /class=["'][^"']*actor-right-details-images[^"']*["'][^>]*>([\s\S]*?)<\/div>/i.exec(html);
+        if (match) actorText = clean(decodeEntities(match[1].replace(/<[^>]+>/g, " ")));
+    }
+
     const ld = parseJsonLd(html);
     if (!title) title = clean(decodeEntities(ld.name));
     if (!title) return null;
 
-    const metaRow = Array.isArray(result.meta) && result.meta.length ? result.meta[0] : null;
-    const metaText = clean(decodeEntities(metaRow && metaRow.text));
-    const actorRow = Array.isArray(result.actor) && result.actor.length ? result.actor[0] : null;
-    const actor = clean(decodeEntities(actorRow && actorRow.text)).replace(/^女優\s*/, "");
+    const actor = actorText.replace(/^女優\s*/, "");
 
     const description = clean(decodeEntities(ld.description));
     const uploadDate = clean(ld.uploadDate);
