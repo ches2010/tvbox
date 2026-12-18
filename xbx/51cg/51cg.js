@@ -4,7 +4,7 @@
 // 播放地址为 /hls/<id>/index.m3u8，需要先调用 /api/sign?k=hls:<id> 取得 e/s 参数。
 // 本文件只解析站点公开页面，不绕过登录、付费或版权保护。
 
-import { Spider, htmlQuery } from "catvod";
+import { Spider, htmlQuery, proxyUrl } from "catvod";
 
 const DEFAULT_SITE = "https://51cg1.com";
 const FALLBACK_SITE = "https://51cg1.mom";
@@ -42,6 +42,266 @@ const CATEGORY_SLUGS = {
     xsxy: "xsxy",
     cbdj: "cbdj",
 };
+
+
+// ---------- AES-128-CBC（封面图加密；key/iv 取自站点 image.*.min.js） ----------
+const IMG_KEY = "f5d965df75336270";
+const IMG_IV = "97b60394abc2fbe1";
+
+const SBOX = [
+    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16,
+];
+
+const INV_SBOX = new Array(256);
+for (let i = 0; i < 256; i++) INV_SBOX[SBOX[i]] = i;
+
+function gmul(a, b) {
+    let p = 0;
+    for (let i = 0; i < 8; i++) {
+        if (b & 1) p ^= a;
+        const hi = a & 0x80;
+        a = (a << 1) & 0xff;
+        if (hi) a ^= 0x1b;
+        b >>= 1;
+    }
+    return p;
+}
+
+const M9 = new Array(256);
+const M11 = new Array(256);
+const M13 = new Array(256);
+const M14 = new Array(256);
+for (let i = 0; i < 256; i++) {
+    M9[i] = gmul(i, 9);
+    M11[i] = gmul(i, 11);
+    M13[i] = gmul(i, 13);
+    M14[i] = gmul(i, 14);
+}
+
+function xtime(value) {
+    return ((value << 1) ^ ((value & 0x80) ? 0x1b : 0)) & 0xff;
+}
+
+function subWord(value) {
+    return (SBOX[(value >>> 24) & 255] << 24)
+        | (SBOX[(value >>> 16) & 255] << 16)
+        | (SBOX[(value >>> 8) & 255] << 8)
+        | SBOX[value & 255];
+}
+
+function rotWord(value) {
+    return ((value << 8) | (value >>> 24)) >>> 0;
+}
+
+function keyExpansion(key) {
+    const w = new Array(44);
+    for (let i = 0; i < 4; i++) {
+        w[i] = ((key[4 * i] << 24) | (key[4 * i + 1] << 16) | (key[4 * i + 2] << 8) | key[4 * i + 3]) >>> 0;
+    }
+    let rcon = 1;
+    for (let i = 4; i < 44; i++) {
+        let temp = w[i - 1];
+        if (i % 4 === 0) {
+            temp = (subWord(rotWord(temp)) ^ (rcon << 24)) >>> 0;
+            rcon = xtime(rcon);
+        }
+        w[i] = (w[i - 4] ^ temp) >>> 0;
+    }
+    return w;
+}
+
+function addRoundKey(state, w, round) {
+    for (let c = 0; c < 4; c++) {
+        const value = w[round * 4 + c];
+        state[4 * c] ^= (value >>> 24) & 255;
+        state[4 * c + 1] ^= (value >>> 16) & 255;
+        state[4 * c + 2] ^= (value >>> 8) & 255;
+        state[4 * c + 3] ^= value & 255;
+    }
+}
+
+function invShiftRows(state) {
+    for (let r = 1; r < 4; r++) {
+        const row = [state[r], state[4 + r], state[8 + r], state[12 + r]];
+        for (let c = 0; c < 4; c++) state[4 * c + r] = row[(c - r + 4) % 4];
+    }
+}
+
+function invSubBytes(state) {
+    for (let i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
+}
+
+function invMixColumns(state) {
+    for (let c = 0; c < 4; c++) {
+        const i = 4 * c;
+        const a0 = state[i];
+        const a1 = state[i + 1];
+        const a2 = state[i + 2];
+        const a3 = state[i + 3];
+        state[i] = M14[a0] ^ M11[a1] ^ M13[a2] ^ M9[a3];
+        state[i + 1] = M9[a0] ^ M14[a1] ^ M11[a2] ^ M13[a3];
+        state[i + 2] = M13[a0] ^ M9[a1] ^ M14[a2] ^ M11[a3];
+        state[i + 3] = M11[a0] ^ M13[a1] ^ M9[a2] ^ M14[a3];
+    }
+}
+
+function aesDecryptBlock(block, w) {
+    const state = block.slice();
+    addRoundKey(state, w, 10);
+    for (let round = 9; round >= 1; round--) {
+        invShiftRows(state);
+        invSubBytes(state);
+        addRoundKey(state, w, round);
+        invMixColumns(state);
+    }
+    invShiftRows(state);
+    invSubBytes(state);
+    addRoundKey(state, w, 0);
+    return state;
+}
+
+function asciiBytes(value) {
+    const output = [];
+    for (let i = 0; i < String(value).length; i++) output.push(String(value).charCodeAt(i) & 255);
+    return output;
+}
+
+function toUint8(value) {
+    if (!value) return new Uint8Array(0);
+    if (typeof value === "string") return new Uint8Array(asciiBytes(value));
+    if (value instanceof Uint8Array) return value;
+    if (Array.isArray(value)) return new Uint8Array(value.map(function (item) { return item & 255; }));
+    return new Uint8Array(value);
+}
+
+function sniffImageMime(bytes) {
+    if (bytes.length > 2 && bytes[0] === 0xFF && bytes[1] === 0xD8) return "image/jpeg";
+    if (bytes.length > 7 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) return "image/png";
+    if (bytes.length > 2 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+    if (bytes.length > 11 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+    return "";
+}
+
+// ---------- T-table 快速 AES-CBC（crypto.subtle 不可用时的兜底） ----------
+const AES_TD0 = new Uint32Array(256);
+const AES_TD1 = new Uint32Array(256);
+const AES_TD2 = new Uint32Array(256);
+const AES_TD3 = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+    const sv = INV_SBOX[i];
+    const a = gmul(sv, 0x0e), b = gmul(sv, 0x09), c = gmul(sv, 0x0d), d = gmul(sv, 0x0b);
+    AES_TD0[i] = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+    AES_TD1[i] = ((d << 24) | (a << 16) | (b << 8) | c) >>> 0;
+    AES_TD2[i] = ((c << 24) | (d << 16) | (a << 8) | b) >>> 0;
+    AES_TD3[i] = ((b << 24) | (c << 16) | (d << 8) | a) >>> 0;
+}
+
+function aesInvMixWord(word) {
+    const a0 = (word >>> 24) & 255, a1 = (word >>> 16) & 255, a2 = (word >>> 8) & 255, a3 = word & 255;
+    return (((M14[a0] ^ M11[a1] ^ M13[a2] ^ M9[a3]) << 24)
+        | ((M9[a0] ^ M14[a1] ^ M11[a2] ^ M13[a3]) << 16)
+        | ((M13[a0] ^ M9[a1] ^ M14[a2] ^ M11[a3]) << 8)
+        | (M11[a0] ^ M13[a1] ^ M9[a2] ^ M14[a3])) >>> 0;
+}
+
+function aesCbcDecryptJs(cipher) {
+    const key = asciiBytes(IMG_KEY);
+    const iv = asciiBytes(IMG_IV);
+    const w = keyExpansion(key);
+    const dw = w.slice(0);
+    for (let r = 1; r <= 9; r++) for (let c = 0; c < 4; c++) dw[4 * r + c] = aesInvMixWord(w[4 * r + c]);
+    const out = new Uint8Array(cipher.length);
+    let p0 = ((iv[0] << 24) | (iv[1] << 16) | (iv[2] << 8) | iv[3]) >>> 0;
+    let p1 = ((iv[4] << 24) | (iv[5] << 16) | (iv[6] << 8) | iv[7]) >>> 0;
+    let p2 = ((iv[8] << 24) | (iv[9] << 16) | (iv[10] << 8) | iv[11]) >>> 0;
+    let p3 = ((iv[12] << 24) | (iv[13] << 16) | (iv[14] << 8) | iv[15]) >>> 0;
+    for (let off = 0; off < cipher.length; off += 16) {
+        const c0 = ((cipher[off] << 24) | (cipher[off + 1] << 16) | (cipher[off + 2] << 8) | cipher[off + 3]) >>> 0;
+        const c1 = ((cipher[off + 4] << 24) | (cipher[off + 5] << 16) | (cipher[off + 6] << 8) | cipher[off + 7]) >>> 0;
+        const c2 = ((cipher[off + 8] << 24) | (cipher[off + 9] << 16) | (cipher[off + 10] << 8) | cipher[off + 11]) >>> 0;
+        const c3 = ((cipher[off + 12] << 24) | (cipher[off + 13] << 16) | (cipher[off + 14] << 8) | cipher[off + 15]) >>> 0;
+        let s0 = (c0 ^ w[40]) >>> 0, s1 = (c1 ^ w[41]) >>> 0, s2 = (c2 ^ w[42]) >>> 0, s3 = (c3 ^ w[43]) >>> 0;
+        for (let r = 9; r >= 1; r--) {
+            const t0 = (AES_TD0[(s0 >>> 24) & 255] ^ AES_TD1[(s3 >>> 16) & 255] ^ AES_TD2[(s2 >>> 8) & 255] ^ AES_TD3[s1 & 255] ^ dw[4 * r]) >>> 0;
+            const t1 = (AES_TD0[(s1 >>> 24) & 255] ^ AES_TD1[(s0 >>> 16) & 255] ^ AES_TD2[(s3 >>> 8) & 255] ^ AES_TD3[s2 & 255] ^ dw[4 * r + 1]) >>> 0;
+            const t2 = (AES_TD0[(s2 >>> 24) & 255] ^ AES_TD1[(s1 >>> 16) & 255] ^ AES_TD2[(s0 >>> 8) & 255] ^ AES_TD3[s3 & 255] ^ dw[4 * r + 2]) >>> 0;
+            const t3 = (AES_TD0[(s3 >>> 24) & 255] ^ AES_TD1[(s2 >>> 16) & 255] ^ AES_TD2[(s1 >>> 8) & 255] ^ AES_TD3[s0 & 255] ^ dw[4 * r + 3]) >>> 0;
+            s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+        }
+        const o0 = (((INV_SBOX[(s0 >>> 24) & 255] << 24) | (INV_SBOX[(s3 >>> 16) & 255] << 16) | (INV_SBOX[(s2 >>> 8) & 255] << 8) | INV_SBOX[s1 & 255]) ^ w[0]) >>> 0;
+        const o1 = (((INV_SBOX[(s1 >>> 24) & 255] << 24) | (INV_SBOX[(s0 >>> 16) & 255] << 16) | (INV_SBOX[(s3 >>> 8) & 255] << 8) | INV_SBOX[s2 & 255]) ^ w[1]) >>> 0;
+        const o2 = (((INV_SBOX[(s2 >>> 24) & 255] << 24) | (INV_SBOX[(s1 >>> 16) & 255] << 16) | (INV_SBOX[(s0 >>> 8) & 255] << 8) | INV_SBOX[s3 & 255]) ^ w[2]) >>> 0;
+        const o3 = (((INV_SBOX[(s3 >>> 24) & 255] << 24) | (INV_SBOX[(s2 >>> 16) & 255] << 16) | (INV_SBOX[(s1 >>> 8) & 255] << 8) | INV_SBOX[s0 & 255]) ^ w[3]) >>> 0;
+        out[off] = (o0 ^ p0) >>> 24 & 255; out[off + 1] = (o0 ^ p0) >>> 16 & 255; out[off + 2] = (o0 ^ p0) >>> 8 & 255; out[off + 3] = (o0 ^ p0) & 255;
+        out[off + 4] = (o1 ^ p1) >>> 24 & 255; out[off + 5] = (o1 ^ p1) >>> 16 & 255; out[off + 6] = (o1 ^ p1) >>> 8 & 255; out[off + 7] = (o1 ^ p1) & 255;
+        out[off + 8] = (o2 ^ p2) >>> 24 & 255; out[off + 9] = (o2 ^ p2) >>> 16 & 255; out[off + 10] = (o2 ^ p2) >>> 8 & 255; out[off + 11] = (o2 ^ p2) & 255;
+        out[off + 12] = (o3 ^ p3) >>> 24 & 255; out[off + 13] = (o3 ^ p3) >>> 16 & 255; out[off + 14] = (o3 ^ p3) >>> 8 & 255; out[off + 15] = (o3 ^ p3) & 255;
+        p0 = c0; p1 = c1; p2 = c2; p3 = c3;
+    }
+    let pad = out[out.length - 1];
+    if (pad >= 1 && pad <= 16) return out.subarray(0, out.length - pad);
+    return out;
+}
+
+async function decryptImageBytes(raw) {
+    const bytes = toUint8(raw);
+    if (!bytes.length) return null;
+    const plainMime = sniffImageMime(bytes);
+    if (plainMime) return { mime: plainMime, bytes: bytes }; // 未加密时原样返回
+    if (bytes.length % 16 !== 0) return null;
+    let plain = null;
+    try {
+        if (typeof crypto !== "undefined" && crypto && crypto.subtle && crypto.subtle.decrypt) {
+            const key = await crypto.subtle.importKey("raw", new Uint8Array(asciiBytes(IMG_KEY)), { name: "AES-CBC" }, false, ["decrypt"]);
+            const buf = await crypto.subtle.decrypt({ name: "AES-CBC", iv: new Uint8Array(asciiBytes(IMG_IV)) }, key, bytes);
+            plain = new Uint8Array(buf);
+        }
+    } catch (error) {
+        plain = null;
+    }
+    if (!plain) plain = aesCbcDecryptJs(bytes);
+    const mime = sniffImageMime(plain);
+    if (!mime) return null;
+    return { mime: mime, bytes: plain };
+}
+
+const PIC_CACHE = {};
+let PIC_CACHE_COUNT = 0;
+function rememberPic(url, item) {
+    if (PIC_CACHE_COUNT >= 24) {
+        for (const key in PIC_CACHE) delete PIC_CACHE[key];
+        PIC_CACHE_COUNT = 0;
+    }
+    PIC_CACHE[url] = item;
+    PIC_CACHE_COUNT++;
+}
+
+function proxiedImage(raw) {
+    const url = clean(raw);
+    if (!url) return "";
+    if (!/^https?:\/\//i.test(url)) return url;
+    if (!/^https?:\/\/pic\./i.test(url)) return url; // 非 pic.* 的图未加密，直接给原地址
+    try {
+        return proxyUrl({ url: url });
+    } catch (error) {
+        return url;
+    }
+}
 
 function clean(value) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
@@ -171,7 +431,7 @@ function parseList(html, site) {
         if (!/^\/archives\/\d+\/?$/i.test(path) || seen.has(path)) continue;
         const title = clean(decodeEntities(row.title));
         if (!title) continue;
-        const pic = absoluteUrl(row.pic || row.picBg || row.picBg2, site);
+        const pic = proxiedImage(absoluteUrl(row.pic || row.picBg || row.picBg2, site));
         const date = normalizeDate(row.date) || dateFromInfo(row.info);
         seen.add(path);
         output.push({
@@ -388,7 +648,7 @@ class C51 extends Spider {
                 }
                 parts.push((urls.length > 1 ? "正片" + (i + 1) : "正片") + "$" + playUrl);
             }
-            const poster = absoluteUrl(videoRow.poster, this.site) || fallbackPoster(html);
+            const poster = proxiedImage(absoluteUrl(videoRow.poster, this.site) || fallbackPoster(html));
             const date = normalizeDate(dateRow.content);
             const desc = clean(decodeEntities(descRow.content)).slice(0, 600);
 
@@ -409,6 +669,29 @@ class C51 extends Spider {
             };
         } catch (error) {
             return { list: [], msg: String(error) };
+        }
+    }
+
+    async proxy(params) {
+        const target = clean(params && params.url);
+        if (!/^https?:\/\//i.test(target)) return [404, "text/plain", ""];
+        if (PIC_CACHE[target]) return [200, PIC_CACHE[target].mime, PIC_CACHE[target].bytes];
+        try {
+            const response = await this.net.req(target, {
+                headers: { "User-Agent": UA, "Referer": this.activeSite + "/" },
+                timeout: REQUEST_TIMEOUT,
+                callTimeout: REQUEST_TIMEOUT + 15000,
+                buffer: 3,
+            });
+            if (response.error) return [502, "text/plain", ""];
+            const code = Number(response.code) || 0;
+            if (code < 200 || code >= 300) return [code || 502, "text/plain", ""];
+            const decoded = await decryptImageBytes(response.content);
+            if (!decoded) return [502, "text/plain", ""];
+            if (decoded.bytes.length <= 1500000) rememberPic(target, decoded);
+            return [200, decoded.mime, decoded.bytes];
+        } catch (error) {
+            return [502, "text/plain", ""];
         }
     }
 
