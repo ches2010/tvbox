@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "key": "xvideojp",
+      "name": "XVIDEO-JP",
+      "type": 3,
+      "api": "./xvideo-jp.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.5
+      },
+      "ext": {
+        "site": "https://xvideo-jp.com"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
