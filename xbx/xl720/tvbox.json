@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "key": "xl720",
+      "name": "迅雷电影天堂",
+      "type": 3,
+      "api": "./xl720.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.5
+      },
+      "ext": {
+        "site": "https://www.xl720.com"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
