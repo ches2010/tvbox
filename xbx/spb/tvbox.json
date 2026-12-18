@@ -1,0 +1,25 @@
+{
+  "sites": [
+    {
+      "key": "spankbang",
+      "name": "SpankBang",
+      "type": 3,
+      "api": "./spankbang.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      },
+      "ext": {
+        "site": "https://zh.spankbang.com"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
