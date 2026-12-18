@@ -1,0 +1,26 @@
+{
+  "sites": [
+    {
+      "key": "aidrama",
+      "name": "AI Drama",
+      "type": 3,
+      "api": "./aidrama.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "timeout": 60,
+      "style": {
+        "type": "rect",
+        "ratio": 0.5625
+      },
+      "ext": {
+        "site": "https://www.aidrama.net",
+        "fallback": "https://aidrama.net"
+      }
+    }
+  ],
+  "parses": [],
+  "lives": [],
+  "flags": []
+}
