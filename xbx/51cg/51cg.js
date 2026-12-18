@@ -154,6 +154,8 @@ function parseList(html, site) {
                     href: { selector: "a", attribute: "href" },
                     title: { selector: ".post-card-title" },
                     pic: { selector: ".blog-background", attribute: "data-enc" },
+                    picBg: { selector: ".blog-background", attribute: "x-bg-loader-url" },
+                    picBg2: { selector: ".blog-background", attribute: "z-bg-loader-url" },
                     date: { selector: "meta[itemprop=datePublished]", attribute: "content" },
                     info: { selector: ".post-card-info" },
                 },
@@ -169,7 +171,7 @@ function parseList(html, site) {
         if (!/^\/archives\/\d+\/?$/i.test(path) || seen.has(path)) continue;
         const title = clean(decodeEntities(row.title));
         if (!title) continue;
-        const pic = absoluteUrl(row.pic, site);
+        const pic = absoluteUrl(row.pic || row.picBg || row.picBg2, site);
         const date = normalizeDate(row.date) || dateFromInfo(row.info);
         seen.add(path);
         output.push({
@@ -345,6 +347,7 @@ class C51 extends Spider {
             const result = htmlQuery(html, {
                 queries: {
                     title: { selector: "h1.post-title", maxRows: 1, fields: { text: {} } },
+                    players: { selector: "div.dplayer[data-config]", maxRows: 16, fields: { config: { attribute: "data-config" } } },
                     video: { selector: "video#player", maxRows: 1, fields: { src: { attribute: "data-src" }, poster: { attribute: "data-enc" } } },
                     desc: { selector: "meta[name=description]", maxRows: 1, fields: { content: { attribute: "content" } } },
                     date: { selector: "meta[itemprop=datePublished]", maxRows: 1, fields: { content: { attribute: "content" } } },
@@ -357,14 +360,35 @@ class C51 extends Spider {
             const dateRow = (Array.isArray(result.date) && result.date[0]) || {};
 
             const title = clean(decodeEntities(titleRow.text));
-            const rawHls = clean(decodeEntities(videoRow.src));
-            if (!title || !rawHls) return { list: [], msg: "详情页缺少标题或播放地址" };
 
-            const hls = absoluteUrl(rawHls, this.site);
-            const idMatch = /\/hls\/(\d+)\//.exec(hls);
-            const sign = idMatch ? await this.signing(idMatch[1], detailUrl) : null;
-            const playUrl = this.appendSign(hls, sign);
-            const poster = absoluteUrl(videoRow.poster, this.site);
+            const urls = [];
+            const players = Array.isArray(result.players) ? result.players : [];
+            for (const row of players) {
+                const rawUrl = parsePlayerConfig(String((row && row.config) || ""));
+                if (!rawUrl) continue;
+                const full = absoluteUrl(rawUrl, this.site);
+                if (full && urls.indexOf(full) < 0) urls.push(full);
+            }
+            // 兼容旧结构：<video id="player" data-src>
+            const rawHls = clean(decodeEntities(videoRow.src));
+            if (!urls.length && rawHls) {
+                const legacy = absoluteUrl(rawHls, this.site);
+                if (legacy) urls.push(legacy);
+            }
+            if (!title) return { list: [], msg: "详情页缺少标题" };
+            if (!urls.length) return { list: [], msg: "该内容没有视频播放地址（可能是文章）" };
+
+            const parts = [];
+            for (let i = 0; i < urls.length; i++) {
+                let playUrl = urls[i];
+                const idMatch = /\/hls\/(\d+)\//.exec(playUrl);
+                if (idMatch && playUrl.indexOf("auth_key=") < 0) {
+                    const sign = await this.signing(idMatch[1], detailUrl);
+                    playUrl = this.appendSign(playUrl, sign);
+                }
+                parts.push((urls.length > 1 ? "正片" + (i + 1) : "正片") + "$" + playUrl);
+            }
+            const poster = absoluteUrl(videoRow.poster, this.site) || fallbackPoster(html);
             const date = normalizeDate(dateRow.content);
             const desc = clean(decodeEntities(descRow.content)).slice(0, 600);
 
@@ -380,7 +404,7 @@ class C51 extends Spider {
                     vod_remarks: date,
                     type_name: "51CG",
                     vod_play_from: "51CG",
-                    vod_play_url: "正片$" + playUrl,
+                    vod_play_url: parts.join("#"),
                 }],
             };
         } catch (error) {
@@ -402,6 +426,26 @@ class C51 extends Spider {
             },
         };
     }
+}
+
+function parsePlayerConfig(text) {
+    if (!text) return "";
+    try {
+        const data = JSON.parse(text);
+        const video = data && data.video;
+        let url = video && typeof video === "object" ? video.url : "";
+        if (!url && data && data.video_h265 && data.video_h265.url) url = data.video_h265.url;
+        return typeof url === "string" ? url.trim() : "";
+    } catch (error) {
+        return "";
+    }
+}
+
+function fallbackPoster(html) {
+    const og = /property="og:image" content="([^"]+)"/i.exec(html);
+    if (og && og[1] && og[1].indexOf("social-default") < 0) return og[1];
+    const img = /https?:\/\/pic\.[^"'\s<>]+\.(?:jpe?g|png|webp|gif)/i.exec(html);
+    return img ? img[0] : "";
 }
 
 function typeIdPath(path) {
