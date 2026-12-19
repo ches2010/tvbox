@@ -443,8 +443,10 @@ class Porn91Com extends Spider {
             return { parse: 0, jx: 0, msg: "打开对话框失败：" + (error && error.message ? error.message : error) };
         }
         if (!result) return { parse: 0, jx: 0, msg: "已取消" };
-        const value = clean(result.values && result.values.cookie);
+        let value = clean(result.values && result.values.cookie);
         if (clean(result.button) !== "save" || !value) return { parse: 0, jx: 0, msg: "已取消，Cookie 未改变" };
+        value = value.replace(/;\s*$/, "");
+        if (!/language\s*=/i.test(value)) value += "; language=cn_CN";
         this.cookie = value;
         MEM_COOKIE = value;
         try {
