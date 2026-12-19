@@ -23,7 +23,21 @@ const CLASSES = [
     { type_id: "tf", type_name: "本月收藏", path: "/v.php?category=tf&viewtype=basic" },
     { type_id: "mf", type_name: "收藏最多", path: "/v.php?category=mf&viewtype=basic" },
     { type_id: "hd", type_name: "高清", path: "/v.php?category=hd&viewtype=basic" },
+    { type_id: "settings", type_name: "设置", path: "" },
 ];
+
+const SETTING_COOKIE = "setting://cookie";
+let MEM_COOKIE = "";
+
+function isSettingId(value) {
+    return /^setting:\/\//i.test(clean(value));
+}
+
+function maskCookie(value) {
+    const text = clean(value);
+    if (!text) return "";
+    return text.length <= 14 ? text : text.slice(0, 8) + "…" + text.slice(-4);
+}
 
 function clean(value) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
@@ -333,6 +347,7 @@ class Porn91Com extends Spider {
         super();
         this.site = DEFAULT_SITE;
         this.fallback = "";
+        this.baseCookie = "language=cn_CN";
         this.cookie = "language=cn_CN";
     }
 
@@ -349,7 +364,95 @@ class Porn91Com extends Spider {
         }
         if (config.site) this.site = stripSite(config.site);
         if (config.fallback) this.fallback = stripSite(config.fallback);
-        if (config.cookie) this.cookie = String(config.cookie);
+        if (config.cookie) this.baseCookie = String(config.cookie);
+        this.cookie = this.baseCookie;
+        // 优先使用「设置 → 登录 Cookie」里保存的值
+        let saved = "";
+        try {
+            saved = clean(this.local.get("cookie"));
+        } catch (error) {
+            saved = MEM_COOKIE;
+        }
+        if (saved) this.cookie = saved;
+    }
+
+    hasLoginCookie() {
+        const value = String(this.cookie || "").replace(/language\s*=\s*[^;]*;?/ig, "").trim();
+        return value.length > 0;
+    }
+
+    settingItem() {
+        const has = this.hasLoginCookie();
+        return {
+            vod_id: SETTING_COOKIE,
+            vod_name: "登录 Cookie",
+            vod_pic: "",
+            vod_remarks: has ? "已设置（点开修改）" : "未设置（点开填写）",
+        };
+    }
+
+    settingDetail() {
+        const has = this.hasLoginCookie();
+        const state = has
+            ? "已设置：" + maskCookie(String(this.cookie || "").replace(/language\s*=\s*[^;]*;?/ig, "").trim())
+            : "未设置（游客只能看 10 天前的视频）";
+        return {
+            list: [{
+                vod_id: SETTING_COOKIE,
+                vod_name: "登录 Cookie",
+                vod_pic: "",
+                vod_content: "用途：把浏览器登录 91porn.com 后的 Cookie 粘贴进来，保存后可观看 10 天内新视频。\n操作：点下方「填写登录 Cookie」粘贴并保存即生效；再点「清除登录 Cookie」恢复游客。\n当前：" + state,
+                vod_remarks: has ? "已设置" : "未设置",
+                vod_play_from: "设置",
+                vod_play_url: "填写登录 Cookie$" + SETTING_COOKIE + "/input#清除登录 Cookie$" + SETTING_COOKIE + "/clear",
+            }],
+        };
+    }
+
+    async handleSettingAction(action) {
+        if (/\/clear$/i.test(action)) {
+            MEM_COOKIE = "";
+            try {
+                this.local.delete("cookie");
+            } catch (error) {
+                // 无 local 时只清内存
+            }
+            this.cookie = this.baseCookie;
+            return { parse: 0, jx: 0, msg: "已清除登录 Cookie，恢复为游客" };
+        }
+        if (typeof this.dialog !== "function") return { parse: 0, jx: 0, msg: "当前 App 不支持对话框，无法输入 Cookie" };
+        let result;
+        try {
+            result = await this.dialog({
+                title: "登录 Cookie",
+                message: "粘贴浏览器登录 91porn.com 后的 Cookie（整段粘贴，含登录状态）。保存后立即生效。",
+                inputs: [{
+                    name: "cookie",
+                    label: "Cookie",
+                    type: "textarea",
+                    value: this.hasLoginCookie() ? String(this.cookie) : "",
+                    helperText: "例如 language=cn_CN; PHPSESSID=…",
+                    maxLength: 8000,
+                }],
+                buttons: [
+                    { id: "save", label: "保存" },
+                    { id: "cancel", label: "取消" },
+                ],
+            });
+        } catch (error) {
+            return { parse: 0, jx: 0, msg: "打开对话框失败：" + (error && error.message ? error.message : error) };
+        }
+        if (!result) return { parse: 0, jx: 0, msg: "已取消" };
+        const value = clean(result.values && result.values.cookie);
+        if (clean(result.button) !== "save" || !value) return { parse: 0, jx: 0, msg: "已取消，Cookie 未改变" };
+        this.cookie = value;
+        MEM_COOKIE = value;
+        try {
+            this.local.set("cookie", value);
+        } catch (error) {
+            // 无 local 时仅当前会话生效
+        }
+        return { parse: 0, jx: 0, msg: "已保存登录 Cookie（" + value.length + " 字符），重新进入可看新视频" };
     }
 
     headers(referer) {
@@ -428,6 +531,9 @@ class Porn91Com extends Spider {
     }
 
     async categoryContent(type, page, filter, extend) {
+        if (clean(type) === "settings") {
+            return { page: 1, pagecount: 1, limit: PAGE_SIZE, total: 1, list: [this.settingItem()] };
+        }
         const current = Math.max(1, parseInt(page, 10) || 1);
         let result;
         try {
@@ -584,6 +690,7 @@ class Porn91Com extends Spider {
 
     async detailContent(ids) {
         const raw = clean(Array.isArray(ids) ? ids[0] : ids);
+        if (isSettingId(raw)) return this.settingDetail();
         let key = viewKey(raw);
         if (!key && /^[A-Za-z0-9]+$/.test(raw)) key = raw;
         if (!key) return { list: [], msg: "缺少 viewkey" };
@@ -637,7 +744,9 @@ class Porn91Com extends Spider {
     }
 
     async playerContent(flag, id) {
-        let url = clean(decodeEntities(id));
+        const rawId = clean(decodeEntities(id));
+        if (isSettingId(rawId)) return await this.handleSettingAction(rawId);
+        let url = rawId;
         if (!/^https?:\/\//i.test(url)) {
             if (url.startsWith("/")) url = this.site + url;
             else if (/^[A-Za-z0-9]+$/.test(url)) url = this.site + "/view_video.php?viewkey=" + encodeURIComponent(url);
