@@ -177,10 +177,12 @@ function parseList(html, site) {
         queries: {
             links: {
                 selector: "a[href]",
-                maxRows: 2500,
+                maxRows: 1024,
                 fields: {
                     href: { attribute: "href" },
                     title: { attribute: "title" },
+                    titleSpan: { selector: ".video-title" },
+                    durationSpan: { selector: "span.duration" },
                     text: {},
                     img: { selector: "img", attribute: "data-src" },
                     img2: { selector: "img", attribute: "src" },
@@ -198,12 +200,14 @@ function parseList(html, site) {
         if (!/view_video\.php|viewkey=|\/video\/view\//i.test(href)) continue;
         let key = viewKey(href);
         if (!key) continue;
-        const id = key;
+        // 保留列表链接里的 c= 令牌，否则详情页会被 Cloudflare 挑战
+        const id = toPath(href) || key;
         if (seen.has(id)) continue;
-        const title = clean(decodeEntities(row.title)) || clean(decodeEntities(row.alt)) || clean(decodeEntities(row.text));
+        let title = clean(decodeEntities(row.titleSpan)) || clean(decodeEntities(row.title)) || clean(decodeEntities(row.alt));
+        if (!title) title = clean(decodeEntities(row.text));
         if (!title) continue;
         const pic = absoluteUrl(row.img, site) || absoluteUrl(row.img2, site) || absoluteUrl(row.img3, site);
-        const remarks = durationFromText(row.text) || durationFromText(row.title);
+        const remarks = clean(decodeEntities(row.durationSpan)) || durationFromText(row.text) || durationFromText(row.title);
         seen.add(id);
         output.push({
             vod_id: id,
@@ -256,7 +260,7 @@ function parseDetailMeta(html, site) {
             ogTitle: { selector: "meta[property='og:title']", maxRows: 1, fields: { content: { attribute: "content" } } },
             ogImage: { selector: "meta[property='og:image']", maxRows: 1, fields: { content: { attribute: "content" } } },
             desc: { selector: "meta[name='description']", maxRows: 1, fields: { content: { attribute: "content" } } },
-            boxPart: { selector: ".boxPart", maxRows: 1, fields: { text: {} } },
+            boxPart: { selector: ".boxPart", maxRows: 8, fields: { text: {} } },
         },
     });
     let title = clean(decodeEntities(firstText(result.h4)));
@@ -482,6 +486,18 @@ class Porn91Com extends Spider {
         const text = String(script == null ? "" : script);
         if (!text.trim()) return "";
 
+        // 新格式：document.write(strencode2("%3c%73%6f%75%72%63%65..."))
+        const percent = /strencode2?\s*\(\s*(['"])([\s\S]*?)\1\s*\)/i.exec(text);
+        if (percent) {
+            try {
+                const decoded = decodeURIComponent(percent[2]);
+                const src = decoded ? extractSourceFromFragment(decoded) : "";
+                if (src) return src;
+            } catch (error) {
+                // 继续走原有逻辑
+            }
+        }
+
         const direct = decodeStrencodeCall(text);
         if (direct) return direct;
 
@@ -572,10 +588,13 @@ class Porn91Com extends Spider {
         if (!key && /^[A-Za-z0-9]+$/.test(raw)) key = raw;
         if (!key) return { list: [], msg: "缺少 viewkey" };
 
-        const pageUrl = this.site + "/view_video.php?viewkey=" + encodeURIComponent(key);
+        // 列表里的链接带 c= 令牌，直接用；只有裸 viewkey 时才拼基础地址
+        const hasLink = /view_video\.php\?/i.test(raw) || raw.indexOf("viewkey=") >= 0;
+        const detailPath = hasLink ? toPath(raw) : ("/view_video.php?viewkey=" + encodeURIComponent(key));
+        const pageUrl = this.site + detailPath;
         let result;
         try {
-            result = await this.getHtml("/view_video.php?viewkey=" + encodeURIComponent(key), this.site + "/");
+            result = await this.getHtml(detailPath, this.site + "/");
         } catch (error) {
             result = { code: 0, text: "" };
         }
@@ -589,6 +608,9 @@ class Porn91Com extends Spider {
             sources = await this.findPlayerSource(html);
         } catch (error) {
             sources = [];
+        }
+        if (!sources.length && /仅限登录用户观看|游客可以观看/.test(html)) {
+            return { list: [], msg: "该视频仅限登录用户观看（游客只能看 10 天前的视频）" };
         }
         const parts = [];
         for (let i = 0; i < sources.length; i++) {
