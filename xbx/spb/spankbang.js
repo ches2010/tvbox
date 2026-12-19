@@ -114,7 +114,7 @@ function parsePageCount(html) {
             },
             allLinks: {
                 selector: "a",
-                maxRows: 2000,
+                maxRows: 1024,
                 fields: {
                     href: { attribute: "href" },
                     text: {},
@@ -272,7 +272,7 @@ function parseDetail(html, id, site) {
     const result = htmlQuery(html, {
         queries: {
             title: { selector: "h1", maxRows: 1, fields: { text: {} } },
-            poster: { selector: "img", maxRows: 10, fields: { src: { attribute: "src" }, alt: { attribute: "alt" } } },
+            poster: { selector: "img", maxRows: 1024, fields: { src: { attribute: "src" }, alt: { attribute: "alt" } } },
             description: { selector: 'meta[name="description"]', maxRows: 1, fields: { content: { attribute: "content" } } },
             keywords: { selector: 'meta[name="keywords"]', maxRows: 1, fields: { content: { attribute: "content" } } },
             ogImage: { selector: 'meta[property="og:image"]', maxRows: 1, fields: { content: { attribute: "content" } } },
@@ -412,12 +412,14 @@ export default class SpankBang extends Spider {
     }
 
     async homeVideoContent() {
+        let html = "";
         try {
-            const html = await this.fetchHtml(this.site + "/");
-            return { list: parseList(html, this.site).slice(0, 48) };
+            html = await this.fetchHtml(this.site + "/");
         } catch (error) {
-            return { list: [] };
+            // 根路径偶发 403，退回 /new_videos/
+            html = await this.fetchHtml(this.site + "/new_videos/");
         }
+        return { list: parseList(html, this.site).slice(0, 48) };
     }
 
     categoryUrl(type, page) {
@@ -436,45 +438,41 @@ export default class SpankBang extends Spider {
         const page = Math.max(1, parseInt(pg, 10) || 1);
         const url = this.categoryUrl(typeId, page);
         if (!url) return { list: [], page: page, pagecount: 1, limit: PAGE_SIZE };
-        try {
-            const html = await this.fetchHtml(url);
-            return {
-                list: parseList(html, this.site),
-                page: page,
-                pagecount: parsePageCount(html),
-                limit: PAGE_SIZE,
-            };
-        } catch (error) {
-            return { list: [], page: page, pagecount: 1, limit: PAGE_SIZE };
-        }
+        const html = await this.fetchHtml(url);
+        const list = parseList(html, this.site);
+        return {
+            list: list,
+            page: page,
+            pagecount: list.length || page > 1 ? parsePageCount(html) : 1,
+            limit: PAGE_SIZE,
+        };
     }
 
     searchUrl(keyword, page) {
         const p = Math.max(1, parseInt(page, 10) || 1);
         const key = encodeURIComponent(keyword).replace(/%20/g, "+");
-        return this.site + "/s/" + key + "/" + (p > 1 ? p + "/" : "");
+        // 首页路径 /s/<kw>/ 会 403，必须带页码 /s/<kw>/1/
+        return this.site + "/s/" + key + "/" + p + "/";
     }
 
     async searchContent(key, quick, pg) {
         const keyword = clean(key);
         if (!keyword) return { list: [], page: 1, pagecount: 1, limit: PAGE_SIZE };
         const page = Math.max(1, parseInt(pg, 10) || 1);
-        try {
-            const html = await this.fetchHtml(this.searchUrl(keyword, page));
-            return {
-                list: parseList(html, this.site),
-                page: page,
-                pagecount: parsePageCount(html),
-                limit: PAGE_SIZE,
-            };
-        } catch (error) {
-            return { list: [], page: page, pagecount: 1, limit: PAGE_SIZE };
-        }
+        const html = await this.fetchHtml(this.searchUrl(keyword, page));
+        const list = parseList(html, this.site);
+        return {
+            list: list,
+            page: page,
+            pagecount: list.length || page > 1 ? parsePageCount(html) : 1,
+            limit: PAGE_SIZE,
+        };
     }
 
     async detailContent(ids) {
         const list = [];
         const values = Array.isArray(ids) ? ids : [ids];
+        let lastError = null;
         for (const value of values) {
             let path = toPath(value);
             if (!path) {
@@ -499,10 +497,14 @@ export default class SpankBang extends Spider {
                 detail.vod_play_url = playUrl;
                 list.push(detail);
             } catch (error) {
-                // 单个详情失败不阻断同批其他条目。
+                // 单个详情失败不阻断同批其他条目，但保留原因。
+                lastError = error;
             }
         }
-        if (!list.length) return { list: [], msg: "详情或播放地址获取失败" };
+        if (!list.length) {
+            const reason = lastError && (lastError.message || lastError);
+            return { list: [], msg: reason ? "详情或播放地址获取失败：" + reason : "详情或播放地址获取失败" };
+        }
         return { list: list };
     }
 
