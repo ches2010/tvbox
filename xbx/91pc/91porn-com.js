@@ -255,7 +255,7 @@ function firstText(value) {
 function parseDetailMeta(html, site) {
     const result = htmlQuery(html, {
         queries: {
-            h4: { selector: "#videodetails h4", maxRows: 1, fields: { text: {} } },
+            h4: { selector: "#videodetails h4", maxRows: 8, fields: { text: {} } },
             h1: { selector: "h1", maxRows: 1, fields: { text: {} } },
             ogTitle: { selector: "meta[property='og:title']", maxRows: 1, fields: { content: { attribute: "content" } } },
             ogImage: { selector: "meta[property='og:image']", maxRows: 1, fields: { content: { attribute: "content" } } },
