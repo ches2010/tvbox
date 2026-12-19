@@ -609,20 +609,19 @@ class Porn91Com extends Spider {
         } catch (error) {
             sources = [];
         }
-        if (!sources.length && /仅限登录用户观看|游客可以观看/.test(html)) {
-            return { list: [], msg: "该视频仅限登录用户观看（游客只能看 10 天前的视频）" };
-        }
+        const loginLimited = !sources.length && /仅限登录用户观看|游客可以观看/.test(html);
         const parts = [];
         for (let i = 0; i < sources.length; i++) {
             parts.push((sources.length > 1 ? "线路" + (i + 1) : "视频") + "$" + sources[i]);
         }
         if (!parts.length) {
-            // 让 playerContent 再加载详情页并尝试一次，避免详情阶段临时失败导致无法播放。
-            parts.push("视频$" + pageUrl);
+            // 需登录的新视频仍给出详情与一条提示线路；其余情况让 playerContent 再尝试一次。
+            parts.push((loginLimited ? "需登录" : "视频") + "$" + pageUrl);
         }
         const content = [];
-        if (meta.desc) content.push(meta.desc);
+        if (meta.desc && !/^Free porn video, free amateur video, free xxx video$/i.test(meta.desc)) content.push(meta.desc);
         if (meta.duration) content.push("时长：" + meta.duration);
+        if (loginLimited) content.push("该视频发布时间不足 10 天，仅登录用户可播放（游客只能看 10 天前的视频）；登录后把 Cookie 填入配置 ext.cookie 即可");
 
         return {
             list: [{
