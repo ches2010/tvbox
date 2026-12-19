@@ -11,6 +11,17 @@ const HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "zh-CN,zh;q=0.9",
 };
+const SETTING_COOKIE = "setting://cookie";
+const PREVIEWS = {};
+let MEM_COOKIE = "";
+function isSettingId(value) {
+    return /^setting:\/\//i.test(clean(value));
+}
+function maskCookie(value) {
+    const text = clean(value);
+    if (!text) return "";
+    return text.length <= 14 ? text : text.slice(0, 8) + "…" + text.slice(-4);
+}
 function clean(value) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
 }
@@ -68,12 +79,90 @@ export default class Cd5 extends Spider {
             this.options = extend;
         }
         this.site = normalizeSite(this.options.site);
-        this.cookie = clean(this.options.cookie);
+        this.baseCookie = clean(this.options.cookie);
+        this.cookie = this.baseCookie;
+        let saved = "";
+        try {
+            saved = clean(this.local.get("cookie"));
+        } catch (error) {
+            saved = MEM_COOKIE;
+        }
+        if (saved) this.cookie = saved;
         this.headers = Object.assign({}, HEADERS);
         this.headers["Referer"] = this.site + "/";
         if (this.options.ua) this.headers["User-Agent"] = String(this.options.ua);
         this.channels = null;
         this.tags = null;
+    }
+    hasLoginCookie() {
+        return clean(this.cookie).length > 0;
+    }
+    settingItem() {
+        const has = this.hasLoginCookie();
+        return {
+            vod_id: SETTING_COOKIE,
+            vod_name: "登录 Cookie",
+            vod_pic: "",
+            vod_remarks: has ? "已设置（点开修改）" : "未设置（点开填写）",
+        };
+    }
+    settingDetailItem() {
+        const has = this.hasLoginCookie();
+        const state = has ? "已设置：" + maskCookie(this.cookie) : "未设置（游客只能看预览，正片需会员登录）";
+        return {
+            vod_id: SETTING_COOKIE,
+            vod_name: "登录 Cookie",
+            vod_pic: "",
+            vod_content: "用途：把浏览器登录 " + this.site + " 后的 Cookie 粘贴进来，保存后即可播放正片。\n操作：点下方「填写登录 Cookie」粘贴并保存即生效；再点「清除登录 Cookie」恢复游客。\n当前：" + state,
+            vod_remarks: has ? "已设置" : "未设置",
+            vod_play_from: "设置",
+            vod_play_url: "填写登录 Cookie$" + SETTING_COOKIE + "/input#清除登录 Cookie$" + SETTING_COOKIE + "/clear",
+        };
+    }
+    async handleSettingAction(action) {
+        if (/\/clear$/i.test(action)) {
+            MEM_COOKIE = "";
+            try {
+                this.local.delete("cookie");
+            } catch (error) {
+                // 无 local 时只清内存
+            }
+            this.cookie = this.baseCookie || "";
+            return { parse: 0, jx: 0, msg: "已清除登录 Cookie，恢复为游客" };
+        }
+        if (typeof this.dialog !== "function") return { parse: 0, jx: 0, msg: "当前 App 不支持对话框，无法输入 Cookie" };
+        let result;
+        try {
+            result = await this.dialog({
+                title: "登录 Cookie",
+                message: "粘贴浏览器登录 " + this.site + " 后的 Cookie（整段粘贴，含登录状态）。保存后立即生效。",
+                inputs: [{
+                    name: "cookie",
+                    label: "Cookie",
+                    type: "textarea",
+                    value: this.hasLoginCookie() ? String(this.cookie) : "",
+                    helperText: "浏览器开发者工具 → Network → 请求头 Cookie 整段复制",
+                    maxLength: 8000,
+                }],
+                buttons: [
+                    { id: "save", label: "保存" },
+                    { id: "cancel", label: "取消" },
+                ],
+            });
+        } catch (error) {
+            return { parse: 0, jx: 0, msg: "打开对话框失败：" + (error && error.message ? error.message : error) };
+        }
+        if (!result) return { parse: 0, jx: 0, msg: "已取消" };
+        const value = clean(result.values && result.values.cookie);
+        if (clean(result.button) !== "save" || !value) return { parse: 0, jx: 0, msg: "已取消，Cookie 未改变" };
+        this.cookie = value;
+        MEM_COOKIE = value;
+        try {
+            this.local.set("cookie", value);
+        } catch (error) {
+            // 无 local 时仅当前会话生效
+        }
+        return { parse: 0, jx: 0, msg: "已保存登录 Cookie（" + value.length + " 字符），重新进入可看正片" };
     }
     async requestJson(path, method, payload) {
         const headers = Object.assign({}, this.headers);
@@ -124,6 +213,9 @@ export default class Cd5 extends Spider {
     }
     parseMovies(data) {
         if (!data || !Array.isArray(data.Movies)) throw new Error("影片接口格式错误");
+        for (const item of data.Movies) {
+            if (item && item.id != null && item.preview) PREVIEWS[String(item.id)] = String(item.preview);
+        }
         return data.Movies.filter((item) => item && item.id != null).map(mapMovie);
     }
     async homeContent(filter) {
@@ -131,6 +223,7 @@ export default class Cd5 extends Spider {
         const classes = channels.map((item) => ({ type_id: "ch_" + item.id, type_name: item.name }));
         classes.push({ type_id: "series", type_name: "短剧" });
         classes.push({ type_id: "tags", type_name: "标签" });
+        classes.push({ type_id: "settings", type_name: "设置" });
         if (!filter) return { class: classes };
         const tags = await this.getTags();
         const filters = {
@@ -151,6 +244,9 @@ export default class Cd5 extends Spider {
     async categoryContent(tid, pg, filter, extend) {
         const typeId = String(tid == null ? "" : tid);
         const pageNo = Math.max(1, parseInt(pg, 10) || 1);
+        if (typeId === "settings") {
+            return { page: 1, pagecount: 1, limit: 1, list: [this.settingItem()] };
+        }
         let selected = {};
         if (extend && typeof extend === "object") selected = extend;
         else if (typeof extend === "string" && extend.trim()) {
@@ -231,6 +327,7 @@ export default class Cd5 extends Spider {
         }
         const actors = (Array.isArray(data.Actor) ? data.Actor : []).map((item) => clean(item && item.Name)).filter((name) => name);
         const yearMatch = /(20\d{2})/.exec(clean(data.CreateTime));
+        const previewUrl = PREVIEWS[String(movieId)] || "";
         return {
             vod_id: "movie:" + movieId,
             vod_name: clean(data.Name),
@@ -241,7 +338,9 @@ export default class Cd5 extends Spider {
             vod_remarks: clean(data.Channel && data.Channel.Name) || clean(data.CreateTime),
             type_name: tags.join(" / "),
             vod_play_from: "线路1",
-            vod_play_url: "正片$movie:" + movieId,
+            vod_play_url: previewUrl
+                ? "正片$movie:" + movieId + "#预览$" + previewUrl
+                : "正片$movie:" + movieId,
         };
     }
     async fetchSeriesDetail(seriesId) {
@@ -286,6 +385,7 @@ export default class Cd5 extends Spider {
     }
     async detailContent(ids) {
         const values = Array.isArray(ids) ? ids : [ids];
+        if (values.length && isSettingId(values[0])) return { list: [this.settingDetailItem()] };
         const list = [];
         let firstError = null;
         for (const value of values) {
@@ -314,6 +414,15 @@ export default class Cd5 extends Spider {
     async playerContent(flag, id, vipFlags) {
         const target = clean(id);
         if (!target) return { parse: 0, jx: 0, msg: "无效播放地址" };
+        if (isSettingId(target)) return await this.handleSettingAction(target);
+        if (/^https?:\/\//i.test(target)) {
+            return {
+                parse: 0,
+                jx: 0,
+                url: target,
+                header: { "User-Agent": this.headers["User-Agent"], "Referer": this.site + "/" },
+            };
+        }
         let data;
         if (target.startsWith("movie:")) {
             const movieId = target.slice(6).trim();
@@ -351,9 +460,9 @@ export default class Cd5 extends Spider {
         const code = clean(data.Code);
         let msg = clean(data.Message) || "播放失败";
         if (code === "AUTH" || code === "C000001" || code === "0000001" || /登入|登录/.test(msg)) {
-            msg = this.cookie ? "登录已失效，请更新 ext.cookie（" + msg + "）" : "需要会员登录：请在 ext.cookie 填写网站 Cookie";
-        } else if (!this.cookie && code === "B000001") {
-            msg = msg + "（可能未登录，请在 ext.cookie 填写会员 Cookie）";
+            msg = this.cookie ? "登录已失效：请到分类「设置 → 登录 Cookie」更新（" + msg + "）" : "需要会员登录：请到分类「设置 → 登录 Cookie」填写网站 Cookie";
+        } else if (code === "B000001" || /參數格式錯誤|参数格式错误/.test(msg)) {
+            msg = this.cookie ? "播放失败：Cookie 可能无效或已过期，请到「设置 → 登录 Cookie」更新（" + msg + "）" : "需要会员登录：请到分类「设置 → 登录 Cookie」填写会员 Cookie（" + msg + "）";
         } else if (code) {
             msg = msg + " [" + code + "]";
         }
