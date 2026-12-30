@@ -1,0 +1,526 @@
+{
+ "spider": "",
+ "walls": [],
+ "sites": [
+  {
+   "key": "csp_XYQHikerPY",
+   "name": "XYQHiker 规则引擎(Python)",
+   "type": 3,
+   "api": "./xyqhiker_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_New6vPY",
+   "name": "新6V(Python)",
+   "type": 3,
+   "api": "./new6v_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_UpyunsoPY",
+   "name": "UP云搜·网盘搜索(Python)",
+   "type": 3,
+   "api": "./upyunso_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_YisouPY",
+   "name": "易搜·网盘搜索(Python)",
+   "type": 3,
+   "api": "./yisou_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_GitcafePY",
+   "name": "小纸条Gitcafe·网盘搜索(Python)",
+   "type": 3,
+   "api": "./gitcafe_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_ZhaozyPY",
+   "name": "找资源Zhaozy·网盘搜索(Python)",
+   "type": 3,
+   "api": "./zhaozy_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_Mp4MovPY",
+   "name": "MP4电影 mp4us(Python)",
+   "type": 3,
+   "api": "./mp4mov_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_BiliPY",
+   "name": "哔哩 B站(Python)",
+   "type": 3,
+   "api": "./bili_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_Xunlei8PY",
+   "name": "迅雷电影天堂(Python)",
+   "type": 3,
+   "api": "./xunlei8_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_SeedHubPY",
+   "name": "SeedHub(Python)",
+   "type": 3,
+   "api": "./seedhub_spider.py",
+   "searchable": 1,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_AppYsV2PY",
+   "name": "AppYsV2·官方资源站(Python)",
+   "type": 3,
+   "api": "./appysv2_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_AppYsPY",
+   "name": "AppYs·官方资源站+解析(Python)",
+   "type": 3,
+   "api": "./appys_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_MeijuMiPY",
+   "name": "美剧迷(Python)",
+   "type": 3,
+   "api": "./meijumi_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_MeijuTMPY",
+   "name": "美剧TT(Python)",
+   "type": 3,
+   "api": "./meijutt_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_KubaCLPY",
+   "name": "酷吧(Python)",
+   "type": 3,
+   "api": "./kubacl_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_BLSGodPY",
+   "name": "80s God(Python)",
+   "type": 3,
+   "api": "./blsgod_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_AliPSpy",
+   "name": "阿里盘搜·网盘搜索(Python)",
+   "type": 3,
+   "api": "./alips_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_JianPianPY",
+   "name": "简篇(Python)",
+   "type": 3,
+   "api": "./jianpian_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_IkanbotPY",
+   "name": "Ikanbot(Python)",
+   "type": 3,
+   "api": "./ikanbot_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_BdysPY",
+   "name": "哔嘀影视(Python)",
+   "type": 3,
+   "api": "./bdys_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_SP360PY",
+   "name": "360影视(SP360)",
+   "type": 3,
+   "api": "./sp360_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_YJ1211PY",
+   "name": "YJ1211直播",
+   "type": 3,
+   "api": "./yj1211_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_DdysPY",
+   "name": "低端影视(Ddys)",
+   "type": 3,
+   "api": "./ddys_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_Dm84PY",
+   "name": "Dm84动漫",
+   "type": 3,
+   "api": "./dm84_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_KugouPY",
+   "name": "酷狗音乐榜单",
+   "type": 3,
+   "api": "./kugou_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_KanqiuPY",
+   "name": "看球直播",
+   "type": 3,
+   "api": "./kanqiu_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_DollPY",
+   "name": "玩偶姐姐",
+   "type": 3,
+   "api": "./doll_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_FirstAidPY",
+   "name": "有来急救",
+   "type": 3,
+   "api": "./firstaid_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_HanimePY",
+   "name": "Hanime",
+   "type": 3,
+   "api": "./hanime_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_JablePY",
+   "name": "Jable",
+   "type": 3,
+   "api": "./jable_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_JavDbPY",
+   "name": "JavDb",
+   "type": 3,
+   "api": "./javdb_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_MissPY",
+   "name": "MissAV",
+   "type": 3,
+   "api": "./miss_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_EighteenPY",
+   "name": "18AV",
+   "type": 3,
+   "api": "./eighteen_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_PTTPY",
+   "name": "PTT",
+   "type": 3,
+   "api": "./ptt_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_DoubanPY",
+   "name": "豆瓣(Douban)",
+   "type": 3,
+   "api": "./douban_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_StarPY",
+   "name": "Star",
+   "type": 3,
+   "api": "./star_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_YsjPY",
+   "name": "Ysj(dmmiku)",
+   "type": 3,
+   "api": "./ysj_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_JustLivePY",
+   "name": "JustLive直播",
+   "type": 3,
+   "api": "./justlive_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_Xb6vPY",
+   "name": "Xb6v",
+   "type": 3,
+   "api": "./xb6v_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_BeiLeHuPY",
+   "name": "贝乐虎儿歌",
+   "type": 3,
+   "api": "./beilehu_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_QingtingFMPY",
+   "name": "蜻蜓FM",
+   "type": 3,
+   "api": "./qingtingfm_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_Web1905PY",
+   "name": "1905电影网",
+   "type": 3,
+   "api": "./web1905_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_YSTPY",
+   "name": "养生堂(btime)",
+   "type": 3,
+   "api": "./yst_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_DjuuPY",
+   "name": "DJ呦呦网",
+   "type": 3,
+   "api": "./djuu_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_ShortWeiguanPY",
+   "name": "微短剧",
+   "type": 3,
+   "api": "./shortweiguan_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  },
+  {
+   "key": "csp_TingBokanPY",
+   "name": "博看听书",
+   "type": 3,
+   "api": "./tingbokan_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_ZuisePY",
+   "name": "最色(Zuise)",
+   "type": 3,
+   "api": "./zuise_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_MoliPY",
+   "name": "HDmoli",
+   "type": 3,
+   "api": "./moli_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_DongPianPY",
+   "name": "懂片帝",
+   "type": 3,
+   "api": "./dongpian_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_KanJuAIPY",
+   "name": "看剧AI",
+   "type": 3,
+   "api": "./kanjuai_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_DubokuPY",
+   "name": "独播库",
+   "type": 3,
+   "api": "./duboku_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_TingJinxiaPY",
+   "name": "堇夏听书",
+   "type": 3,
+   "api": "./tingjinxia_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 1,
+   "ext": ""
+  }
+ ]
+}
