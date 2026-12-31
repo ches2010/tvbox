@@ -7,4 +7,8 @@
 - `README_转换说明.md`：各批转换记录、站点结构摘要、真实验证结果与已知限制
 - `WORKLIST_剩余jar.md`：jar 盘点与剩余/搁置清单
 
-GitHub Pages：https://ches2010.github.io/tvbox/xbx/batch_config.json
+可用地址：
+
+- GitHub Pages：https://ches2010.github.io/tvbox/xbx/batch_config.json （需 Pages 重新构建后生效）
+- jsDelivr CDN：https://cdn.jsdelivr.net/gh/ches2010/tvbox@master/xbx/batch_config.json
+- GitHub Raw：https://raw.githubusercontent.com/ches2010/tvbox/master/xbx/batch_config.json
