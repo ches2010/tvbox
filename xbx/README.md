@@ -7,15 +7,20 @@
 - `README_转换说明.md`：各批转换记录、站点结构摘要、真实验证结果与已知限制
 - `WORKLIST_剩余jar.md`：jar 盘点与剩余/搁置清单
 
-## 可用地址（2026-12-31 实测 HTTP 200）
+## 可用地址（2026-12-31 实测 HTTP 200，内容与本地逐字节一致）
 
-- jsDelivr CDN（推荐）：https://cdn.jsdelivr.net/gh/ches2010/tvbox@master/xbx/batch_config.json
+- GitHub Pages（推荐）：https://ches2010.github.io/tvbox/xbx/batch_config.json
+- jsDelivr CDN：https://cdn.jsdelivr.net/gh/ches2010/tvbox@master/xbx/batch_config.json
 - GitHub Raw：https://raw.githubusercontent.com/ches2010/tvbox/master/xbx/batch_config.json
-- GitHub Pages：**不可用**。本仓库是 `qist/tvbox` 的 fork，其 Actions / Pages 构建链路已被 GitHub 停用，
-  站点仍停留在 2026-12-19 的旧快照，`xbx/` 下新文件经 `ches2010.github.io/tvbox/...` 访问会返回 404。
 
-## 部署说明
+## 部署说明（重要）
 
-- 已放置 `xbx/.nojekyll`，便于日后若要改回 Pages 时原样发布文件。
-- 更新后如果 jsDelivr 仍是旧内容，属 CDN 缓存（`@master` 有缓存周期）；可改用固定 commit 的地址
-  `https://cdn.jsdelivr.net/gh/ches2010/tvbox@<commit_sha>/xbx/batch_config.json`，或直接走 GitHub Raw。
+- **仓库根目录必须有 `.nojekyll`**（已放在 `/.nojekyll`，不是 `xbx/.nojekyll`）。
+  没有它时，Pages 的「Deploy from a branch」会判定站点需要一次 Jekyll 构建步骤，而该步骤依赖 Actions
+  （本仓库 Actions 当前不可用），于是站点不会更新；放上根 `.nojekyll` 后 Pages 走静态直发，
+  不需要 Actions，推送即部署。
+- 不要删除根 `.nojekyll`，也不要把 Pages 来源改回「GitHub Actions」。
+- 推送到 master 后约十几秒由 `github-pages[bot]` 自动部署，可用
+  `https://api.github.com/repos/ches2010/tvbox/deployments?environment=github-pages&per_page=1` 核对新 deployment。
+- 更新后若 jsDelivr 仍是旧内容，属 CDN 缓存（`@master` 有缓存周期），可改用固定 commit 地址
+  `https://cdn.jsdelivr.net/gh/ches2010/tvbox@<commit_sha>/xbx/batch_config.json`，或直接走 GitHub Raw / Pages。
