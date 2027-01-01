@@ -727,3 +727,11 @@ batch_config.json 现含 39 站。
 - ✅ DongPian（懂片帝）与 ✅ KanJuAI（看剧AI）：HMAC-SHA256 签名 + 匿名会话 cookie + resolve→resolve-line 取 m3u8。
 - 站点不可达未转：Hxq、YunDuo、QiShui、Gulu、AnimeGHG、AppV7、App99、AppDrama、Feiyu、YGP、Kuwo 等。
 - batch_config.json 现含 52 站。
+
+
+## 第九批：pg23/spider.jar 存活新站（AV时间 / 看剧Me）
+
+- ✅ **AV时间（avtime.tv，pg23_spider.jar → AvTime）**：macCMS + wntheme27；首页 72 条、6 个顶层分类（chsub/chinese/japan/japanun/oversea/ani）→ 子分类 folder、分类 `/vodshow/{tid}--------{pg}---/` 第 1/2 页（pagecount 665）、搜索 `/vodsearch/-------------/?wd=` 两页（pagecount 452）、详情 `/vodplay/{id}-{sid}-{nid}/`、播放取 `var player_aaaa` 的 `url`（m3u8）。
+- ✅ **看剧Me（yunqiapi.kanju.me，spider.jar → KanJuMe）**：纯 JSON API + AES-256-CBC 签名（`sign = iv + base64(AES(JSON{version,appId,uuid,timestamp}, key, iv))`），响应 `obj` 前 16 字符为 IV、其余 base64 密文；`/v1-0/category` 8 类、`/v1-0/vods/by-category` 15 条/页（pages 2537）、`/v1-0/vods/detail/{id}` 5 线路 × 34 集、`/v2-0/vods/parse` 返回 mp4、`/v1-0/vods/by-name` 搜索 7 条。
+- ⛔ 探测后未转（本轮）：AppTe（接口全返“暂无数据”）、AnimeHuazi（剧集 url 全空 + 搜索需验证码）、XiaoZhang/AiPan/Funletu（网盘分享聚合，依赖云盘 OAuth）、Wobg/Wogg、Jojo、Ying、Clg、BtSow、MiaoSou、YQKan、Pikaso、Xpanpan、TZFile（域名不可达/403）、DaPanSo、YunSo、HunHePan、YunPanOne、MmYs（网盘/论坛，按口径搁置）。
+- batch_config.json 现含 **54 站**（新增 csp_AvTimePY / csp_KanJuMePY）。
