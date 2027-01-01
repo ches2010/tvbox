@@ -521,3 +521,32 @@ pg23_spider.jar 的字符串是 **XOR 加密**：`com.github.catvod.parser.merge
 - AV时间：`vod_pic` 用默认图（详情页不含封面），列表页有封面。
 - 看剧Me：`sign` 里带毫秒时间戳，客户端时钟偏差过大会被拒；`uuid` 每次 `init` 随机生成（与 jar 行为一致）。
 - 看剧Me：`playerContent` 的 id 为 `<code>|<vodId>|<集序号>` 三段格式，缺段会直接返回 msg。
+
+
+
+## 第十批：spider.jar 存活新站（梨园荟 / GirigiriLove / 星辰影视）
+
+| 爬虫 | Python 文件 | 站点 | 结构摘要 | 验证 |
+| --- | --- | --- | --- | --- |
+| 梨园荟·戏曲 AppLY | apply_spider.py | fly.daoran.tv | 全 POST JSON，公共头固定 `md5: SkvyrWqK9QHTdCT12Rhxunjx+WwMTe9y4KwgeASFDhbYabRSPskR0Q==`（jar 写死，非动态签名）；`/API_ROP/page/setinf/get` 取 sects、`/API_ROP/search/album/list` 取列表、`/API_ROP/album/res/list` 取详情、`/API_ROP/play/get/playurl` 取 m3u8；封面 `https://ottphoto.daoran.tv/HD/`+img | ✅ 81 个分类、分类第 1 页 20 条/共 45 页、详情 2 集、播放拿到 m3u8；搜索接口站点未提供（jar 也是 super 空实现） |
+| GirigiriLove 动漫 AnimeGiri | animegiri_spider.py | m3u8.girigirilove.com | macCMS 风格 JSON：`/api.php/App2/likeList` 首页、`/api.php/Vod/get_list?type_id=&offset=&limit=`、`/api.php/Vod/get_detail?vod_id=`（返回 vod_play_from/vod_play_url）、`/api.php/Vod/get_list?...&vod_name=` 搜索；封面域名实测需用 `https://jpg.girigirilove.com/`（m3u8 主机同路径 404） | ✅ 首页 10 条、分类 type_id=2 共 159 页/第 1-2 页、搜索 3 条、详情 2 集、播放 m3u8；封面 URL 实测 200 image/webp |
+| 星辰影视 XingChen | xingchen_spider.py | www.ixcyy.tv | 服务端渲染 HTML：分类 `/vs/{tid}--------{pg}---.html`（列表 `a.public-list-exp` + `img.gen-movie-img@data-src` + `span.public-list-prb`）、详情 `/d-{id}.html`（`h3.slide-info-title`、`div.detail-pic img@data-src`、`span.slide-info-remarks` 三处、`div#height_limit` 简介、`div.anthology-tab a` + `ul.anthology-list-play li a.this-link`）、播放页 `/p/{id}-{sid}-{nid}.html` 内取 m3u8、搜索 `/s{kw}.html` | ✅ 分类 1265 页/第 1-2 页 56 条、搜索 10 条（含片名）、详情「欢乐节拍」年份/地区/备注齐全、播放拿到 m3u8 |
+
+### 本轮改动与踩坑
+
+- **XingChen 首页已改成静态壳**：jar 里的 `div.slide-time-list div.slide-time-bj` 在现版本首页已不存在（首页 HTML 仅 23 KB，列表由 JS 渲染）。处理办法：先尝试旧选择器，取不到就退化为「电影」分类第 1 页作为首页推荐，`homeContent` 里的 `list` 不会为空。
+- **XingChen 搜索页结构与分类页不同**：搜索结果标题不在 `a@title`，而在 `div.thumb-txt`；统一改为「按 `a.public-list-exp` 取窗口，title → thumb-txt → img@alt」三级回退，分类页与搜索页共用同一解析。
+- **AnimeGiri 封面域名**：详情接口返回的是相对路径 `upload/vod/...`，拼 `m3u8` 主机会 404，实测必须用 `jpg.girigirilove.com`；已在爬虫里写死该图片域名。
+- **AppLY 的 md5 头**：看着像签名，其实是 jar 里写死的常量，服务端不校验动态值，直接照抄即可。
+
+### 验证与状态
+
+- 3 个新爬虫 `py_compile` + `importlib` 加载通过；三者均用真实网络跑通「首页 / 分类 / 详情 / 播放」，AnimeGiri 与 XingChen 另跑通搜索。
+- `batch_config.json` 追加 3 条：`csp_AppLYPY` / `csp_AnimeGiriPY` / `csp_XingChenPY`（共 **57 站**）。
+
+### 已知限制
+
+- 梨园荟：无搜索（站点无搜索接口，jar 亦为空实现）；分类数量多（81 个），首屏只渲染分类表。
+- 梨园荟：`userId`/`project` 为 jar 内写死的固定值，若服务端收紧鉴权会失效。
+- GirigiriLove：详情接口的 `vod_play_url` 直接透传（形如 `01$https://…/playlist.m3u8#02$…`），线路名为 `chs` 等原始值。
+- 星辰影视：分类 `pagecount` 取自分页区最大页码，站点总页数很大（1265），App 侧翻页需以 pagecount 为准；详情线路名取 `anthology-tab` 文本并去掉尾部数字，取不到时回落为「线路N」。
