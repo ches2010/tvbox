@@ -1,5 +1,7 @@
 # xbx — CatVodSpider Python 爬虫合集
 
+> 最近更新：2027-01-01（第十批：梨园荟 / GirigiriLove / 星辰影视）
+
 本目录是从 jar 反编译后转写的 **CatVodSpider Python 爬虫**（57 个站点）。
 
 - `batch_config.json`：57 个站点的 TVBox / OK影视 配置；其中 `api` 为同目录相对路径 `./xxx_spider.py`
