@@ -521,6 +521,26 @@
    "quickSearch": 1,
    "filterable": 1,
    "ext": ""
+  },
+  {
+   "key": "csp_AvTimePY",
+   "name": "AV时间",
+   "type": 3,
+   "api": "./avtime_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_KanJuMePY",
+   "name": "看剧Me",
+   "type": 3,
+   "api": "./kanjume_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
   }
  ]
 }
