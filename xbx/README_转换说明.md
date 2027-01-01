@@ -550,3 +550,31 @@ pg23_spider.jar 的字符串是 **XOR 加密**：`com.github.catvod.parser.merge
 - 梨园荟：`userId`/`project` 为 jar 内写死的固定值，若服务端收紧鉴权会失效。
 - GirigiriLove：详情接口的 `vod_play_url` 直接透传（形如 `01$https://…/playlist.m3u8#02$…`），线路名为 `chs` 等原始值。
 - 星辰影视：分类 `pagecount` 取自分页区最大页码，站点总页数很大（1265），App 侧翻页需以 pagecount 为准；详情线路名取 `anthology-tab` 文本并去掉尾部数字，取不到时回落为「线路N」。
+
+
+
+## 第十一批：spider.jar 短剧与音乐（七猫短剧 / 酷我音乐）
+
+| 爬虫 | Python 文件 | 站点 | 结构摘要 | 验证 |
+| --- | --- | --- | --- | --- |
+| 七猫短剧 ShortQimao | shortqimao_spider.py | qmplaylet（api-store / api-read） | 先取域名 `neptune.qmplaylet.com/playlet-domain-android.json`（`data.bc`→store、`data.ks`→read）；设备 JSON → base64 → 字符替换表得到 `qm-params`（`+→P`、`/→X`、数字/大写/小写各用一张替换表）；业务参数按 key 排序拼 `k=v` + 盐 `d3dGiJc651gSQ8w1` 取 md5 作 `sign` 参数；请求头 `sign = md5("AUTHORIZATION=…qm-params=<qm>reg=" + 盐)`；接口 `store /api/v1/playlet/index`、`store /api/v1/playlet/search`、`read /player/api/v1/playlet/info`（`play_list[].video_url` 直接是 m3u8） | ✅ 195 个分类；分类第 1/2 页 14 条（都市情感）；详情《她在星河之洲》80 集、intro 完整；搜索「婚姻」10 条（标题已去 `<font>` 高亮）；播放拿到 `cdn-vod-playlet.wtzw.com/…m3u8` |
+| 酷我音乐 Kuwo | kuwo_spider.py | kuwo.cn（歌手维度） | 以歌手为条目：`wapi.kuwo.cn/api/www/artist/artistInfo?category=&pn=&rn=30` 取歌手、`artist?artistid=` 取资料、`artistMusic?artistid=&pn=` 取歌曲（最多 10 页 / 300 首）、`nmobi.kuwo.cn/mobi.s?type=convert_url_with_sign` 取 mp3、`search.kuwo.cn/r.s?ft=artist` 搜歌手 | ✅ 10 个分类；分类第 1 页 30 条 / 共 56 页（首位周杰伦）；详情取得 200 首（7 页后触发 429，已加重试退避）；搜索「周杰伦」30 条；播放拿到 `kw-er.kuwo.cn/…M500000bYDl….mp3` |
+
+### 本轮踩坑
+
+- **ShortQimao 的 `qm-params` 不是标准 Base64**：jar 把标准 Base64 结果按「字符类别」映射到三张替代表（数字/大写/小写各一张），`+`→`P`、`/`→`X`，其余（含 `=`）原样保留。照抄这套映射才能通过服务端校验。
+- **ShortQimao 的域名下发没有 `bc` 字段**：现版本只给 `main/acc/uc/ks/sc/…`，`bc`（store）为空，因此回落 jar 里的默认 `https://api-store.qmplaylet.com`；`ks` 正确指向 `api-read`。
+- **酷我 wapi 有 429 频率限制**：连续翻 10 页必被打断。已实现「每页最多重试 3 次 + 0.8s 递增退避 + 页间 0.6s 间隔」，实测能稳定取到 200 首；再往上仍可能被限流，故详情里 `vod_remarks` 如实显示实际取到的歌曲数。
+- **酷我搜索页标题带高亮**：`search.kuwo.cn` 返回的歌手名里可能含 `<font>` 等标签，已用正则清掉。
+
+### 验证与状态
+
+- 2 个新爬虫 `py_compile` + `importlib` 加载通过；均用真实网络跑通「首页/分类/详情/播放」，ShortQimao 与 Kuwo 另跑通搜索。
+- `batch_config.json` 追加 2 条：`csp_ShortQimaoPY` / `csp_KuwoPY`（共 **59 站**）。
+
+### 已知限制
+
+- 七猫短剧：分类用 `next_id` 游标翻页，站点不返回总页数，`pagecount` 采用「有数据就 +1」的策略（与 jar 一致），App 端翻到空页即止；搜索固定只取第 1 页（jar 同）。
+- 七猫短剧：`session-id` 用毫秒时间戳、`0` 参数用「AUTHORIZATION + 时间戳」，二者参与签名，客户端时钟偏差过大可能被拒。
+- 酷我音乐：条目是「歌手」不是「歌曲」，首次进详情要串行拉最多 10 页，耗时较长；受 429 影响时可能少于 300 首。
+- 酷我音乐：`convert_url_with_sign` 对部分版权歌曲会返回空 url，此时播放返回 `msg`（不伪造地址）。
