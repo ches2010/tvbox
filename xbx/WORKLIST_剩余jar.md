@@ -744,3 +744,11 @@ batch_config.json 现含 39 站。
 - ✅ **星辰影视（www.ixcyy.tv，spider.jar → XingChen）**：HTML 站；分类 1265 页、搜索 10 条、详情字段齐全、播放取页内 m3u8；首页已改静态壳，首页推荐退化为「电影」第一页。
 - ⛔ 探测后未转：TongQu（boosj.com 超时）、YQKan（txapi1.dbdd1.com DNS 不解析）、AnimeXifan（api.xifanacg.com 网络不可达）、AnimeTsukimi（tsukimi.cc DNS 不可用）、AnimeHuazi（剧集 url 空 + 搜索需验证码）、AppTe（接口全返“暂无数据”）、ACFun / BiliYS / Kuwo（平台签名重、量大，继续留待后续）、ShortQimao（qmplaylet 域名下发可用，但解析链长，下一批再做）。
 - batch_config.json 现含 **57 站**（新增 csp_AppLYPY / csp_AnimeGiriPY / csp_XingChenPY）。
+
+
+## 第十一批：spider.jar 短剧与音乐（七猫短剧 / 酷我音乐）
+
+- ✅ **七猫短剧（qmplaylet，spider.jar → ShortQimao）**：域名下发 + `qm-params` 字符替换表 + 双 md5 签名全部还原；195 分类、分类 14 条/页、详情 80 集、搜索 10 条、播放 m3u8。
+- ✅ **酷我音乐（kuwo.cn，spider.jar → Kuwo）**：歌手维度；10 分类、分类 30 条/页（56 页）、详情取到 200 首（wapi 429 限流，已加重试退避）、搜索 30 条、播放 mp3 直链。
+- ⛔ 本轮未做：ACFun（接口可用但签名与分片逻辑重，留待后续）、BiliYS（bilibili 需 wbi 签名/登录态）、TongQu / YQKan / AnimeXifan / AnimeTsukimi（域名不可达或超时，本轮复测仍失败）。
+- batch_config.json 现含 **59 站**（新增 csp_ShortQimaoPY / csp_KuwoPY）。
