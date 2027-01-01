@@ -491,3 +491,33 @@ pg23_spider.jar 的字符串是 **XOR 加密**：`com.github.catvod.parser.merge
 - TingJinxia 的播放接口用 dict body；若宿主不支持 dict，会走 `audio#player` 回退（可能为空，再看分集页 URL）。
 - DongPian 的 `line_options` 里 url 是 `resolve://` 票据，需要再 POST resolve-line；jar 只取前 6 条线路并跳过「预告/花絮」。
 - DongPian/KanJuAI 的签名带毫秒时间戳，客户端时钟偏差过大会被拒。
+
+
+
+## 第九批：pg23/spider.jar 存活新站（AV时间 / 看剧Me）
+
+| 爬虫 | Python 文件 | 站点 | 结构摘要 | 验证 |
+| --- | --- | --- | --- | --- |
+| AV时间 AvTime | avtime_spider.py | avtime.tv | macCMS + wntheme27，服务端渲染；首页 `/`、分类 `/vodshow/{tid}--------{pg}---/`、搜索 `/vodsearch/-------------/?wd=`（分页 `/vodsearch/{kw}----------{pg}---/`）；列表 `a.card`/`a.card-item` > `.card-box`（`img@data-src` 封面、`.desc` 标题、`.read span` 观看数、`.play-time` 时长）；详情与播放同一地址 `/vodplay/{id}-{sid}-{nid}/`，`var player_aaaa = {...}` 的 `url` 即 m3u8 | ✅ 首页 72 条、6 个顶层分类 + 子分类 folder、分类 28 第 1/2 页（pagecount 665）、搜索两页（pagecount 452）、详情 + 播放拿到 m3u8 |
+| 看剧Me KanJuMe | kanjume_spider.py | yunqiapi.kanju.me | 纯 JSON API + 双层 AES：请求头 `sign = iv(16hex) + base64(AES-256-CBC(JSON{version,appId,uuid,timestamp}, key, iv))`（key 在 jar 里写死，IV 即 sign 前 16 字符），响应 `{"status":200,"obj":"…"}`，obj 前 16 字符为 IV、其余 base64 密文；接口 `/v1-0/category`、`/v1-0/vods/by-category`、`/v1-0/vods/detail/{id}`、`/v1-0/vods/by-name`、`/v2-0/vods/parse` | ✅ 分类 8 个、by-category 15 条/页（pages 2537 total 38048）、详情 5 条线路 × 34 集、parse 返回 mp4、搜索 7 条 |
+
+### 本轮探测结论（未转）
+
+- **AppTe**（api.bteys.com）：接口可达但 `/api/index/index`、`/api/film/library`、`/api/search/searchvideo` 全部返回 `{"code":0,"msg":"暂无数据"}`，站点数据为空 → 不转。
+- **AnimeHuazi**（www.huazidm.com）：接口可达；但详情 `playSources[].episodes[].url` 全为空串，搜索返回 `code:4001 需要验证码`，无法播放 → 不转。
+- **XiaoZhang**（xzyshd.com）、**AiPan**（aipan.me）、**Funletu**（v.funletu.com）：都是网盘分享（Quark/Ali/迅雷/夸克）聚合，详情是网盘链接，依赖云盘客户端 OAuth/转存，按既定口径搁置。
+- **Wobg/Wogg**（wobge.run.goorm.io）、**Jojo**（jiohub.top）、**Ying**（iyhdmm.com）、**Clg**（clgvip1.xyz）、**BtSow**（btsow.motorcycles）、**MiaoSou**（miaosou.fun）、**YQKan**（txapi1.dbdd1.com）、**Pikaso**（pikaso.top）、**Xinhuanet?/Xpanpan**（xpanpan.site）、**TZFile**（t-rex.tzfile.com 403）：域名不可达或被拒 → 不转。
+- **DaPanSo**（dapanso.com）、**YunSo**（yunso.net）、**HunHePan**（api.hunhepan.com）、**YunPanOne**（yunpan1.cc）、**MmYs**（moguys.xyz）：站点可达，但属网盘搜索/论坛，遵循网盘口径搁置。
+
+### 验证与状态
+
+- 2 个新爬虫 `py_compile` + `importlib` 加载通过；AvTime 用真实网络跑通 首页/分类/详情/播放/搜索；KanJuMe 的 4 个接口（category / by-category / detail / parse / by-name）均用宿主通道真实请求并解密校验通过。
+- `batch_config.json` 追加 2 条：`csp_AvTimePY` / `csp_KanJuMePY`（共 **54 站**）。
+
+### 已知限制
+
+- AV时间：顶层 6 个分类（chsub/chinese/japan/japanun/oversea/ani）在 `pg>1` 返回空，第一页返回子分类 folder 项（`vod_tag=folder`），由 App 二次进入数字 type id。
+- AV时间：站点在 Cloudflare 后面，对缺少 `Accept-Language` 等浏览器头的请求会偶发断连；爬虫已带完整头。
+- AV时间：`vod_pic` 用默认图（详情页不含封面），列表页有封面。
+- 看剧Me：`sign` 里带毫秒时间戳，客户端时钟偏差过大会被拒；`uuid` 每次 `init` 随机生成（与 jar 行为一致）。
+- 看剧Me：`playerContent` 的 id 为 `<code>|<vodId>|<集序号>` 三段格式，缺段会直接返回 msg。
