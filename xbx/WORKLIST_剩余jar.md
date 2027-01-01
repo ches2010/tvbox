@@ -735,3 +735,12 @@ batch_config.json 现含 39 站。
 - ✅ **看剧Me（yunqiapi.kanju.me，spider.jar → KanJuMe）**：纯 JSON API + AES-256-CBC 签名（`sign = iv + base64(AES(JSON{version,appId,uuid,timestamp}, key, iv))`），响应 `obj` 前 16 字符为 IV、其余 base64 密文；`/v1-0/category` 8 类、`/v1-0/vods/by-category` 15 条/页（pages 2537）、`/v1-0/vods/detail/{id}` 5 线路 × 34 集、`/v2-0/vods/parse` 返回 mp4、`/v1-0/vods/by-name` 搜索 7 条。
 - ⛔ 探测后未转（本轮）：AppTe（接口全返“暂无数据”）、AnimeHuazi（剧集 url 全空 + 搜索需验证码）、XiaoZhang/AiPan/Funletu（网盘分享聚合，依赖云盘 OAuth）、Wobg/Wogg、Jojo、Ying、Clg、BtSow、MiaoSou、YQKan、Pikaso、Xpanpan、TZFile（域名不可达/403）、DaPanSo、YunSo、HunHePan、YunPanOne、MmYs（网盘/论坛，按口径搁置）。
 - batch_config.json 现含 **54 站**（新增 csp_AvTimePY / csp_KanJuMePY）。
+
+
+## 第十批：spider.jar 存活新站（梨园荟 / GirigiriLove / 星辰影视）
+
+- ✅ **梨园荟·戏曲（fly.daoran.tv，spider.jar → AppLY）**：全 POST JSON + 固定 `md5` 头；81 分类、分类 20 条/页（45 页）、详情 2 集、播放 m3u8；无搜索接口。
+- ✅ **GirigiriLove（m3u8.girigirilove.com，spider.jar → AnimeGiri）**：macCMS 风格 JSON（likeList / Vod.get_list / Vod.get_detail）；首页 10 条、分类 159 页、搜索 3 条、详情 2 集、播放 m3u8；封面需用 jpg.girigirilove.com。
+- ✅ **星辰影视（www.ixcyy.tv，spider.jar → XingChen）**：HTML 站；分类 1265 页、搜索 10 条、详情字段齐全、播放取页内 m3u8；首页已改静态壳，首页推荐退化为「电影」第一页。
+- ⛔ 探测后未转：TongQu（boosj.com 超时）、YQKan（txapi1.dbdd1.com DNS 不解析）、AnimeXifan（api.xifanacg.com 网络不可达）、AnimeTsukimi（tsukimi.cc DNS 不可用）、AnimeHuazi（剧集 url 空 + 搜索需验证码）、AppTe（接口全返“暂无数据”）、ACFun / BiliYS / Kuwo（平台签名重、量大，继续留待后续）、ShortQimao（qmplaylet 域名下发可用，但解析链长，下一批再做）。
+- batch_config.json 现含 **57 站**（新增 csp_AppLYPY / csp_AnimeGiriPY / csp_XingChenPY）。
