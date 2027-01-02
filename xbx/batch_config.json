@@ -591,6 +591,26 @@
    "quickSearch": 1,
    "filterable": 0,
    "ext": ""
+  },
+  {
+   "key": "csp_ACFunPY",
+   "name": "ACFun",
+   "type": 3,
+   "api": "./acfun_spider.py",
+   "searchable": 0,
+   "quickSearch": 0,
+   "filterable": 0,
+   "ext": ""
+  },
+  {
+   "key": "csp_TuXiaoBeiPY",
+   "name": "兔小贝儿歌",
+   "type": 3,
+   "api": "./tuxiaobei_spider.py",
+   "searchable": 1,
+   "quickSearch": 1,
+   "filterable": 0,
+   "ext": ""
   }
  ]
 }
