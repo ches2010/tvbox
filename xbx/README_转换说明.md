@@ -578,3 +578,31 @@ pg23_spider.jar 的字符串是 **XOR 加密**：`com.github.catvod.parser.merge
 - 七猫短剧：`session-id` 用毫秒时间戳、`0` 参数用「AUTHORIZATION + 时间戳」，二者参与签名，客户端时钟偏差过大可能被拒。
 - 酷我音乐：条目是「歌手」不是「歌曲」，首次进详情要串行拉最多 10 页，耗时较长；受 429 影响时可能少于 300 首。
 - 酷我音乐：`convert_url_with_sign` 对部分版权歌曲会返回空 url，此时播放返回 `msg`（不伪造地址）。
+
+
+
+## 第十二批：spider.jar（ACFun / 兔小贝儿歌）
+
+| 爬虫 | Python 文件 | 站点 | 结构摘要 | 验证 |
+| --- | --- | --- | --- | --- |
+| ACFun | acfun_spider.py | www.acfun.cn | 导航 `GET /rest/pc-direct/page/queryNavigators`；排行 `GET /rest/pc-direct/rank/channel?rankLimit=30&rankPeriod=DAY`；分类 **POST 表单** `/rest/pc-direct/channel/resource/query/match`（`sortField=rankScore`、`channelId`、`page`）→ `feed[]`；详情 `GET /v/ac{id}` 里按大括号配对截取 `window.videoInfo`；播放 **POST 表单** `/rest/pc-direct/play/playInfo/ksPlayJson`（`resourceId`、`resourceType=2`）→ `playInfo.ksPlayJson` → `adaptationSet[0].representation[]` 的 `qualityType`/`backupUrl[]`，按 1080p→720p→540p→360p 取最优 | ✅ 12 个导航（剧场/动画/娱乐/生活…）、首页排行 30 条、分类第 1 页 29 条、详情「ありえない理由で打ち切られた漫画3選」年份/UP 主/分区齐全、播放拿到 720p m3u8 |
+| 兔小贝儿歌 TuXiaoBei | tuxiaobei_spider.py | bd.tuxiaobei.com | 大类 `GET /list/mip-data?typeId=&page=&callback=jsonp`（jsonp 包裹的 `data.items[]`）；小类专题 `GET /subject/{id}` 走 HTML 卡片正则（`href="/play/(\d+)"` + `mip-img src` + `class="title"` + `class="time"`）；详情/播放 `GET /play/{video_id}` 取 `<h1>`、`video-src`、`poster`；搜索 `GET /search/index?key=` 复用同一套卡片正则；共 4 大类 + 44 小类（jar 内写死的表） | ✅ 48 个分类、大类「儿歌」第 1/2 页各 30 条、小类「兔小贝原创儿歌」266 条、详情《小闹钟》带 mp4、搜索「小闹钟」1 条、播放 mp4 直链 |
+
+### 本轮踩坑
+
+- **ACFun 的分类与播放接口必须用 POST 表单**：`channel/resource/query/match` 用 GET 一律返回 `{"result":11,"error_msg":"网络错误，请稍后再试"}`，换成 `application/x-www-form-urlencoded` 的 POST 才正常；`playInfo/ksPlayJson` 同理（jar 里的 `C0485b.g` 就是这个语义）。
+- **ACFun 的 `window.videoInfo` 要按大括号配对截取**：`description` 里常有花括号和转义引号，简单 regex 会截断；已实现带字符串状态机（跳过 `\"`）的深度计数截取。
+- **兔小贝正则转义踩了生成脚本的坑**：模板里写 `\\d` 生成出来变成 `\\d`（转义过头），导致专题页匹配 0 条；改为用原始字符串生成模板后修正为 `\d`，并把文档字符串里的 `\d` 换成占位文字以消除 SyntaxWarning。
+- **兔小贝搜索偶发超时**：`/search/index` 响应较慢，已把该请求超时放宽到 25s，并在失败时返回空列表（不伪造成果）。
+
+### 验证与状态
+
+- 2 个新爬虫 `py_compile` + `importlib` 加载通过；均用真实网络跑通「首页/分类/详情/播放」，兔小贝另跑通搜索。
+- `batch_config.json` 追加 2 条：`csp_ACFunPY`（searchable=0，jar 亦无搜索）/ `csp_TuXiaoBeiPY`（共 **61 站**）。
+
+### 已知限制
+
+- ACFun：无搜索（jar 的 `searchContent` 直接返回空列表，站点搜索走另一套带签名接口）；分类接口不返回总页数，`pagecount` 用「有数据 +1」策略，翻到空页即止。
+- ACFun：只返回单条最优清晰度的 m3u8（jar 是把全部清晰度塞进 `url` 数组），宿主若需要多清晰度切换需改造。
+- ACFun：弹幕（jar 通过 proxy 提供 XML）未实现——Python 爬虫没有等价代理出口。
+- 兔小贝：小类专题只有第 1 页（站点本身不分页），`page>1` 返回空；大类用 `page` 翻页且站点不返回总页数。
