@@ -1,10 +1,10 @@
 # xbx — CatVodSpider Python 爬虫合集
 
-> 最近更新：2027-01-01 17:10 UTC（第十一批：七猫短剧 / 酷我音乐）
+> 最近更新：2027-01-01（第十二批：ACFun / 兔小贝儿歌）
 
-本目录是从 jar 反编译后转写的 **CatVodSpider Python 爬虫**（59 个站点）。
+本目录是从 jar 反编译后转写的 **CatVodSpider Python 爬虫**（61 个站点）。
 
-- `batch_config.json`：59 个站点的 TVBox / OK影视 配置；其中 `api` 为同目录相对路径 `./xxx_spider.py`
+- `batch_config.json`：61 个站点的 TVBox / OK影视 配置；其中 `api` 为同目录相对路径 `./xxx_spider.py`
 - `xxx_spider.py`：单文件爬虫（类名 `Spider`，继承 `BaseSpider`，同步入口，网络走 `self.net`）
 - `README_转换说明.md`：各批转换记录、站点结构摘要、真实验证结果与已知限制
 - `WORKLIST_剩余jar.md`：jar 盘点与剩余/搁置清单
@@ -22,7 +22,8 @@
   （本仓库 Actions 当前不可用），于是站点不会更新；放上根 `.nojekyll` 后 Pages 走静态直发，
   不需要 Actions，推送即部署。
 - 不要删除根 `.nojekyll`，也不要把 Pages 来源改回「GitHub Actions」。
-- 推送到 master 后约十几秒由 `github-pages[bot]` 自动部署，可用
-  `https://api.github.com/repos/ches2010/tvbox/deployments?environment=github-pages&per_page=1` 核对新 deployment。
+- 推送到 master 后约十几秒由 `github-pages[bot]` 自动部署；实测部署可能落后一个提交，
+  因此连续多次推送后建议再补一个文档提交并核对文件大小（etag 末段即字节数）。
+- 核对命令：`https://api.github.com/repos/ches2010/tvbox/deployments?environment=github-pages&per_page=1`。
 - 更新后若 jsDelivr 仍是旧内容，属 CDN 缓存（`@master` 有缓存周期），可改用固定 commit 地址
   `https://cdn.jsdelivr.net/gh/ches2010/tvbox@<commit_sha>/xbx/batch_config.json`，或直接走 GitHub Raw / Pages。
