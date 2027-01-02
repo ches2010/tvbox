@@ -760,3 +760,12 @@ batch_config.json 现含 39 站。
 - ✅ **兔小贝儿歌（bd.tuxiaobei.com，spider.jar → TuXiaoBei）**：4 大类 + 44 小类、大类 30 条/页、小类专题 266 条、详情 mp4、搜索可用。
 - ⛔ 本轮未做：BiliYS（bilibili 需 wbi 签名/登录态）、Czsapp（czzy03.com，源码里 URL 全在运行时解密，另有 AES+md5 播放解析，成本高）、Kuaikan（ctlook.facaishiyi.com 主动断连）、Xinshijue（www.80yy3.com 证书校验失败）。
 - batch_config.json 现含 **61 站**（新增 csp_ACFunPY / csp_TuXiaoBeiPY）。
+
+
+## 第十三批：全量评估（无新增可转站）
+
+- 穷举剩余未转类 **416 个**、去重域名 **105 个**，并发探测后归类：无域名 280、网盘聚合 36、可达但不宜转 33、不可达 54、平台站 10、Cloudflare/JS 3。
+- 「可达但不宜转」的 33 个集中在：成人站、网盘搜索（HunHePan/DaPanSo/TZFile/YunSo/YunPanOne/Qianfan/XiaoZhang）、直播导航（Sports88/SportsKafei）、JS 壳或占位页（Xinshijue/Bdys01/Ying/AnimeHuazi/AppYQK/Bt0/Taohuazu）、非视频站（Wallpaper/腾讯文档/protobuf）。
+- 记录两个「域名被挪用」：wo4k.net 现为 VPN 落地页；czzy03.com 302 到广告页。
+- 结论：4 个 jar 内可转写的站点已全部覆盖（61 站）；后续扩展只能走平台登录态 / 云盘 OAuth / WebView 嗅探三类被排除的路径，或等站点换域后复探（探测输入与结果已留档 `tmp/sweep_input.json` / `tmp/sweep_result.json`）。
+- batch_config.json 维持 **61 站**，本轮不新增。
