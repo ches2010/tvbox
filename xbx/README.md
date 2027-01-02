@@ -1,6 +1,6 @@
 # xbx — CatVodSpider Python 爬虫合集
 
-> 最近更新：2027-01-02 03:05 UTC（第十二批：ACFun / 兔小贝儿歌）
+> 最近更新：2027-01-02 03:12 UTC（第十二批：ACFun / 兔小贝儿歌）
 
 本目录是从 jar 反编译后转写的 **CatVodSpider Python 爬虫**（61 个站点）。
 
