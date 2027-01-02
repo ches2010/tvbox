@@ -752,3 +752,11 @@ batch_config.json 现含 39 站。
 - ✅ **酷我音乐（kuwo.cn，spider.jar → Kuwo）**：歌手维度；10 分类、分类 30 条/页（56 页）、详情取到 200 首（wapi 429 限流，已加重试退避）、搜索 30 条、播放 mp3 直链。
 - ⛔ 本轮未做：ACFun（接口可用但签名与分片逻辑重，留待后续）、BiliYS（bilibili 需 wbi 签名/登录态）、TongQu / YQKan / AnimeXifan / AnimeTsukimi（域名不可达或超时，本轮复测仍失败）。
 - batch_config.json 现含 **59 站**（新增 csp_ShortQimaoPY / csp_KuwoPY）。
+
+
+## 第十二批：spider.jar（ACFun / 兔小贝儿歌）
+
+- ✅ **ACFun（www.acfun.cn，spider.jar → ACFun）**：导航 12 类、首页排行 30 条、分类 29 条/页（POST 表单）、详情 videoInfo 截取、播放 720p m3u8；无搜索、无弹幕代理。
+- ✅ **兔小贝儿歌（bd.tuxiaobei.com，spider.jar → TuXiaoBei）**：4 大类 + 44 小类、大类 30 条/页、小类专题 266 条、详情 mp4、搜索可用。
+- ⛔ 本轮未做：BiliYS（bilibili 需 wbi 签名/登录态）、Czsapp（czzy03.com，源码里 URL 全在运行时解密，另有 AES+md5 播放解析，成本高）、Kuaikan（ctlook.facaishiyi.com 主动断连）、Xinshijue（www.80yy3.com 证书校验失败）。
+- batch_config.json 现含 **61 站**（新增 csp_ACFunPY / csp_TuXiaoBeiPY）。
