@@ -606,3 +606,37 @@ pg23_spider.jar 的字符串是 **XOR 加密**：`com.github.catvod.parser.merge
 - ACFun：只返回单条最优清晰度的 m3u8（jar 是把全部清晰度塞进 `url` 数组），宿主若需要多清晰度切换需改造。
 - ACFun：弹幕（jar 通过 proxy 提供 XML）未实现——Python 爬虫没有等价代理出口。
 - 兔小贝：小类专题只有第 1 页（站点本身不分页），`page>1` 返回空；大类用 `page` 翻页且站点不返回总页数。
+
+
+
+## 第十三批：全量评估（本轮无新增可转站）
+
+**方法**：把 4 个 jar 的反编译树（`out_spider` / `out_custom` / `out_xyq` / pg23 解码明文）里所有未转写的类做穷举（**416 个**），提取每个类代码里出现的域名并去重（**105 个**），用 `curl -sk -m 8` 并发探测首屏（忽略证书、带浏览器 UA），再按代码特征归类（继承 `Pan` / 出现云盘域名 → 网盘类；出现平台 API → 平台站；403 且正文含 `Just a moment` → Cloudflare；正文是 `Redirecting...` → JS 壳）。
+
+| 归类 | 类数 | 说明 |
+| --- | --- | --- |
+| 无域名（运行时拼接/需解码） | 280 | 多为内部工具类、混淆辅助类，不是站点爬虫 |
+| 网盘聚合 | 36 | 依赖云盘客户端 OAuth/转存/Local 代理，按既定口径搁置 |
+| 域名可达但不宜转 | 33 | 见下，成人站/网盘搜索/直播导航/JS 壳/占位页 |
+| 站点不可达 | 54 | 000 / 401 / 403 / 404 / 5xx，或 200 但正文不足 2 KB（停站占位） |
+| 平台站 | 10 | bilibili / 爱奇艺 / 优酷 / YouTube / 豆瓣，需登录态或 wbi 类签名 |
+| JS 挑战 / Cloudflare | 3 | 403 + `Just a moment`，按规范不绕过 |
+
+**33 个「可达但不宜转」的分布**（不逐个转写的原因）：
+
+- **成人站**（Top888、Netflav、JavBus、SeHuaTang、Maolv、Cable、Hdhive、Ppxzy、MiaoSou 等）：与本合集既有成人站同构，但多数已改版为 JS 壳或加 Cloudflare，且内容敏感，不新增。
+- **网盘搜索/网盘直链**（HunHePan、DaPanSo、TZFile、YunSo、YunPanOne、Qianfan、XiaoZhang）：和已搁置的 36 个网盘类同因——详情给的是网盘链接，播放需云盘客户端，本合集已有 UP云搜/易搜/Gitcafe/Zhaozy/阿里盘搜 五个只做「搜索 + 链接」的源，够了。
+- **直播导航**（Sports88、SportsKafei）：只提供赛事导航与 iframe 播放页，没有可直放的 m3u8，属「需 WebView 嗅探」类别。
+- **JS 壳 / 占位页**（Xinshijue、Bdys01、Ying、AnimeHuazi、AppYQK、Bt0、Taohuazu 等）：首页正文仅 2~5 KB，靠 JS 跳转或已停更，选择器无从谈起。
+- **非视频站**（Wallpaper 壁纸 API、PushShare 指向腾讯文档、protobuf.dev 是协议文档站）：不属于影视源范畴。
+
+**两个「域名已被挪用」的实例**（提醒不要按旧域名判断站点性质）：
+
+- `www.wo4k.net`：原 4K 影视站，现为某 VPN 的中英文落地页（首页 107 KB 全是 `/vpn/en/` 链接）。
+- `www.czzy03.com`：302 到 `ww17.czzy03.com`，落地页是 GDPR 同意脚本 + 广告，无任何影视内容。
+
+**结论**
+
+- 这 4 个 jar 内**可转写的站点已被前十二批全部覆盖**（61 站）；剩余类要么天然不可转（网盘/平台/直播嗅探），要么站点已死或改版。
+- 若后续还要继续扩展，只有三条路，且都被本项目的既定边界排除：**平台登录态**（bilibili/爱奇艺/优酷）、**云盘 OAuth 转存**、**Android WebView 嗅探**。
+- 真正值得做的是「等待站点复活/换域后复探」：脚本已在 `tmp/sweep_input.json`（类→域名）与 `tmp/sweep_result.json`（探测结果）里留档，重跑一次探测即可知道哪些域名回来了。
